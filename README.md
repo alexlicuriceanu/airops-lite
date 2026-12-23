@@ -83,9 +83,9 @@ The coverage report is written to `core/target/site/jacoco/index.html`.
 
 | Command | What it does |
 | --- | --- |
-| `all` | Everything below except `export`; this is the default |
+| `all` | Shows the schedule, and every scenario with its full report; this is the default |
 | `schedule` | Shows the flights of each aircraft |
-| `report` | Shows how a recorded day went |
+| `report [scenario]` | Shows the full report on one scenario after recovery, or on all of them; `report recorded_day` shows a past day that is read from a file instead of simulated |
 | `simulate [scenario]` | Plays one scenario, or all of them, and accepts every delay |
 | `disrupt [scenario]` | Plays one scenario, or all of them, and recovers from it |
 | `export <text\|csv> <file> [scenario]` | Writes the report on the recorded day, or on a scenario after recovery, to a file |

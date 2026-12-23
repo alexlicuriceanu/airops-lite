@@ -76,14 +76,17 @@ final class ScenarioRunner implements AutoCloseable {
 
     /**
      * Plays the scenario without and with recovery, and compares the results.
+     *
+     * @return how the day went with recovery
      */
-    void disrupt(Scenario scenario) throws OperationsException {
+    SimulationResult disrupt(Scenario scenario) throws OperationsException {
         SimulationResult withoutRecovery = playWithoutRecovery(scenario);
         Recovery recovery = recover(scenario);
         printDecisions(recovery);
         heading("Result");
         table.compare(List.of("Without recovery", "With recovery"), List.of(withoutRecovery, recovery.result()))
                 .forEach(out::println);
+        return recovery.result();
     }
 
     Recovery recover(Scenario scenario) throws OperationsException {

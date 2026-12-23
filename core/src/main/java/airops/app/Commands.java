@@ -5,12 +5,14 @@ import java.io.PrintStream;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
 import airops.airline.Airline;
 import airops.common.OperationsException;
+import airops.crew.Duty;
 import airops.network.OperationsDay;
 import airops.network.Rotation;
 import airops.report.CrewReport;
@@ -20,6 +22,7 @@ import airops.report.OpsReport;
 import airops.report.ReportExporter;
 import airops.report.TextExporter;
 import airops.simulation.Scenario;
+import airops.simulation.SimulationResult;
 
 /**
  * The commands of the application, by name.
@@ -29,9 +32,11 @@ final class Commands {
     static final String USAGE = """
             Usage: [command] [--data <folder>]
 
-              all                              everything below except export (the default)
+              all                              the schedule, and every scenario with its report
+                                               (the default)
               schedule                         the flights of each aircraft
-              report                           how a recorded day went
+              report [scenario]                the full report on one scenario after recovery, or on all;
+                                               "recorded_day" is a past day that is not simulated
               simulate [scenario]              play one scenario, or all, and accept every delay
               disrupt [scenario]               play one scenario, or all, and recover from it
               export <text|csv> <file> [scenario]
@@ -39,6 +44,8 @@ final class Commands {
                                                after recovery, to a file
               help                             this text
             """;
+
+    private static final String RECORDED_DAY = "recorded_day";
 
     private static final Map<String, Command> COMMANDS = new LinkedHashMap<>();
     private static final Map<String, ReportExporter> EXPORTERS =
@@ -73,9 +80,12 @@ final class Commands {
             throws IOException, OperationsException, UsageException {
         line.requireArguments(0, 0);
         schedule(line, out);
-        out.println();
-        report(line, out);
-        disrupt(line, out);
+        AirlineData data = AirlineData.load(line.dataFolder());
+        try (ScenarioRunner runner = new ScenarioRunner(data, out)) {
+            for (Scenario scenario : data.scenarios()) {
+                printReport(scenario, runner.disrupt(scenario), out);
+            }
+        }
     }
 
     private static void schedule(CommandLine line, PrintStream out)
@@ -94,14 +104,35 @@ final class Commands {
 
     private static void report(CommandLine line, PrintStream out)
             throws IOException, OperationsException, UsageException {
-        line.requireArguments(0, 0);
+        line.requireArguments(0, 1);
         AirlineData data = AirlineData.load(line.dataFolder());
-        out.println("Report on the recorded day");
+        Optional<String> name = line.argument(0);
+        if (name.filter(RECORDED_DAY::equals).isPresent()) {
+            printReport("Report on the recorded day (from outcomes.csv, not simulated)", data.recordedDay(),
+                    data.crewPlan().roster().duties(), out);
+            return;
+        }
+        try (ScenarioRunner runner = new ScenarioRunner(data, out)) {
+            for (Scenario scenario : data.scenarios(name)) {
+                printReport(scenario, runner.recover(scenario).result(), out);
+            }
+        }
+    }
+
+    private static void printReport(Scenario scenario, SimulationResult result, PrintStream out) throws IOException {
+        printReport("Report on the scenario \"" + scenario.name() + "\", with recovery", result.day(),
+                result.duties(), out);
+    }
+
+    private static void printReport(String title, OperationsDay day, Collection<Duty> duties, PrintStream out)
+            throws IOException {
         out.println();
-        new TextExporter().export(new OpsReport(data.recordedDay().outcomes()), out);
+        out.println(title);
+        out.println("-".repeat(title.length()));
+        out.println();
+        new TextExporter().export(new OpsReport(day.outcomes()), out);
         out.println("Crew");
-        new CrewReportPrinter(out).print(
-                new CrewReport(data.crewPlan().roster().duties(), data.recordedDay()));
+        new CrewReportPrinter(out).print(new CrewReport(duties, day));
     }
 
     private static void simulate(CommandLine line, PrintStream out)
@@ -146,10 +177,11 @@ final class Commands {
 
     private static OperationsDay dayToExport(AirlineData data, Optional<String> scenarioName, PrintStream out)
             throws OperationsException, UsageException {
-        if (scenarioName.isEmpty()) {
+        String name = scenarioName.orElse(RECORDED_DAY);
+        if (name.equals(RECORDED_DAY)) {
             return data.recordedDay();
         }
-        Scenario scenario = data.scenario(scenarioName.get());
+        Scenario scenario = data.scenario(name);
         try (ScenarioRunner runner = new ScenarioRunner(data, out)) {
             return runner.recover(scenario).result().day();
         }

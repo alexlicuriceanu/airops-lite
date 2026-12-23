@@ -40,9 +40,12 @@ class PushbackApplicationTest {
 
         assertTrue(output().startsWith(AirOpsApplication.banner()));
         assertPrinted("Fictional Airline: 15 airports, 12 aircraft", "YR-PBL (B787) OTP-JFK-OTP",
-                "Crew: 146 on duty, 10 in reserve", "Report on the recorded day",
+                "Crew: 146 on duty, 10 in reserve",
+                "Report on the scenario \"bad day\", with recovery",
+                "Report on the scenario \"normal day\", with recovery",
                 "Scenario: aircraft fault", "Scenario: normal day",
                 "Nothing: no change is worth it");
+        assertFalse(output().contains("recorded day"));
         assertEquals("", errors());
     }
 
@@ -55,10 +58,28 @@ class PushbackApplicationTest {
     }
 
     @Test
-    void reportShowsTheRecordedDay() {
+    void reportShowsAScenarioAfterRecovery() {
+        assertEquals(AirOpsApplication.SUCCESS, run("report", "aircraft_fault"));
+
+        assertPrinted("Report on the scenario \"aircraft fault\", with recovery",
+                "  Cancelled                  2", "Time flown by aircraft", "Crew over their duty limit: 0");
+        assertFalse(output().contains("bad day"));
+        assertFalse(output().contains("Resolution"));
+    }
+
+    @Test
+    void withoutANameEveryScenarioIsReported() {
         assertEquals(AirOpsApplication.SUCCESS, run("report"));
 
-        assertPrinted("  Scheduled                 74", "  Cancelled                  4",
+        assertPrinted("\"aircraft fault\"", "\"bad day\"", "\"crew sickness\"", "\"morning fog\"",
+                "\"normal day\"");
+    }
+
+    @Test
+    void reportShowsTheRecordedDay() {
+        assertEquals(AirOpsApplication.SUCCESS, run("report", "recorded_day"));
+
+        assertPrinted("Report on the recorded day (from outcomes.csv, not simulated)", "  Scheduled                 74", "  Cancelled                  4",
                 "Crew over their duty limit: 16");
     }
 
@@ -97,7 +118,7 @@ class PushbackApplicationTest {
     void exportWritesTheRecordedDay() throws IOException {
         Path file = emptyFolder.resolve("report.txt");
 
-        assertEquals(AirOpsApplication.SUCCESS, run("export", "text", file.toString()));
+        assertEquals(AirOpsApplication.SUCCESS, run("export", "text", file.toString(), "recorded_day"));
 
         assertPrinted("Report written to " + file);
         assertTrue(Files.readString(file).contains("  Cancelled                  4"));
