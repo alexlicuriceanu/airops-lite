@@ -1,15 +1,28 @@
 package ro.upb.pushback.app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import ro.upb.pushback.fixtures.Fixtures;
 
 class PushbackApplicationTest {
+
+    private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+    private final ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+    @TempDir
+    private Path emptyFolder;
 
     @Test
     void bannerNamesTheApplication() {
@@ -18,24 +31,49 @@ class PushbackApplicationTest {
     }
 
     @Test
-    void runPrintsTheBanner() {
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        PushbackApplication.run(new PrintStream(buffer, true, StandardCharsets.UTF_8));
+    void printsASummaryOfTheSampleAirline() {
+        assertTrue(run(Fixtures.sampleDataFolder()));
 
-        assertEquals(PushbackApplication.banner(), buffer.toString(StandardCharsets.UTF_8).strip());
+        String output = out.toString(StandardCharsets.UTF_8);
+        assertTrue(output.startsWith(PushbackApplication.banner()));
+        assertTrue(output.contains("Pushback Air: 15 airports, 12 aircraft"));
+        assertTrue(output.contains("YR-PBL (B787) OTP-JFK-OTP"));
+        assertEquals("", err.toString(StandardCharsets.UTF_8));
     }
 
     @Test
-    void mainPrintsTheBannerToStandardOutput() {
+    void reportsMissingFiles() {
+        assertFalse(run(emptyFolder));
+
+        assertTrue(err.toString(StandardCharsets.UTF_8).startsWith("Cannot read the data files"));
+    }
+
+    @Test
+    void reportsInvalidData() throws IOException {
+        Files.writeString(emptyFolder.resolve("airports.csv"), "");
+
+        assertFalse(run(emptyFolder));
+
+        assertTrue(err.toString(StandardCharsets.UTF_8)
+                .startsWith("Invalid data: airports.csv, line 1: the file is empty"));
+    }
+
+    @Test
+    void mainPrintsToStandardOutput() {
         PrintStream originalOut = System.out;
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        System.setOut(new PrintStream(buffer, true, StandardCharsets.UTF_8));
+        System.setOut(new PrintStream(out, true, StandardCharsets.UTF_8));
         try {
-            PushbackApplication.main(new String[0]);
+            PushbackApplication.main(new String[] {Fixtures.sampleDataFolder().toString()});
         } finally {
             System.setOut(originalOut);
         }
 
-        assertTrue(buffer.toString(StandardCharsets.UTF_8).contains(PushbackApplication.NAME));
+        assertTrue(out.toString(StandardCharsets.UTF_8).contains(PushbackApplication.NAME));
+    }
+
+    private boolean run(Path dataFolder) {
+        return PushbackApplication.run(dataFolder,
+                new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(err, true, StandardCharsets.UTF_8));
     }
 }

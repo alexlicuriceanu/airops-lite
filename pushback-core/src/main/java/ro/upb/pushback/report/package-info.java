@@ -1,4 +1,4 @@
 /**
- * Operations reports, written once with collections and once with streams, and their exporters.
+ * Operations reports, analytics on real flight data, and their exporters.
  */
 package ro.upb.pushback.report;

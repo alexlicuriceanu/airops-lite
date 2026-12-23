@@ -1,0 +1,11 @@
+# Sample data
+
+A made-up airline, Pushback Air, based at Bucharest Otopeni (OTP), and its flights on 14 June 2027.
+
+| File | Contents |
+| --- | --- |
+| `airports.csv` | The airports served. Names, time zones and coordinates are real, based on the [airportsdata](https://github.com/mborsetti/airportsdata) project (MIT License); the minimum connection times are illustrative. |
+| `aircraft.csv` | The fleet: tail numbers and aircraft types. Invented. |
+| `flights.csv` | The schedule. Invented. Departure and arrival are in the local time of their airport. |
+
+The first line of each file names the columns.

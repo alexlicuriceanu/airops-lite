@@ -1,0 +1,16 @@
+code,name,city,country,region,time_zone,latitude,longitude,min_connection_minutes
+OTP,Henri Coanda International Airport,Bucharest,Romania,EU,Europe/Bucharest,44.5722,26.1022,45
+CLJ,Cluj-Napoca International Airport,Cluj-Napoca,Romania,EU,Europe/Bucharest,46.7852,23.6862,30
+IAS,Iasi International Airport,Iasi,Romania,EU,Europe/Bucharest,47.1785,27.6206,30
+LHR,London Heathrow Airport,London,United Kingdom,NON_EU,Europe/London,51.4706,-0.4619,75
+CDG,Paris Charles de Gaulle Airport,Paris,France,EU,Europe/Paris,49.0128,2.5500,75
+FRA,Frankfurt Airport,Frankfurt,Germany,EU,Europe/Berlin,50.0264,8.5431,45
+AMS,Amsterdam Airport Schiphol,Amsterdam,Netherlands,EU,Europe/Amsterdam,52.3086,4.7639,50
+FCO,Rome Fiumicino Airport,Rome,Italy,EU,Europe/Rome,41.8045,12.2508,50
+MAD,Madrid-Barajas Airport,Madrid,Spain,EU,Europe/Madrid,40.4936,-3.5668,60
+ATH,Athens International Airport,Athens,Greece,EU,Europe/Athens,37.9364,23.9445,45
+BCN,Barcelona-El Prat Airport,Barcelona,Spain,EU,Europe/Madrid,41.2971,2.0785,45
+IST,Istanbul Airport,Istanbul,Turkey,NON_EU,Europe/Istanbul,41.2753,28.7520,75
+DXB,Dubai International Airport,Dubai,United Arab Emirates,NON_EU,Asia/Dubai,25.2528,55.3644,75
+JFK,John F. Kennedy International Airport,New York,United States,NON_EU,America/New_York,40.6399,-73.7787,120
+VIE,Vienna International Airport,Vienna,Austria,EU,Europe/Vienna,48.1103,16.5697,30
