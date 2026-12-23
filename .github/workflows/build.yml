@@ -28,5 +28,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
-          path: pushback-core/target/site/jacoco/
+          path: core/target/site/jacoco/
           if-no-files-found: ignore

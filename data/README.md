@@ -7,5 +7,6 @@ A made-up airline, called Fictional Airline, based at Bucharest Otopeni (OTP), a
 | `airports.csv` | The airports served. Names, time zones and coordinates are real, based on the [airportsdata](https://github.com/mborsetti/airportsdata) project (MIT License); the minimum connection times are illustrative. |
 | `aircraft.csv` | The fleet: tail numbers and aircraft types. Invented. |
 | `flights.csv` | The schedule. Invented. Departure and arrival are in the local time of their airport. |
+| `outcomes.csv` | What happened to each flight on a bad day with morning fog at OTP: actual times and the main cause of each delay or cancellation. Invented. |
 
 The first line of each file names the columns.

@@ -13,7 +13,7 @@
     <description>Airline operations simulator and disruption recovery engine</description>
 
     <modules>
-        <module>pushback-core</module>
+        <module>core</module>
     </modules>
 
     <properties>
