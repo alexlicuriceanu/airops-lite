@@ -13,4 +13,11 @@ A made-up airline, called Fictional Airline, based at Bucharest Otopeni (OTP), a
 | `roster.csv` | Who works on which flights. Crew members who are not listed are in reserve at OTP. Invented. |
 | `scenarios/*.csv` | The disruptions of a simulated day, one file per scenario. The target is a flight, an aircraft, an airport or a crew member, and times include their offset from UTC. |
 
+In a scenario, `time` says when a disruption begins and `minutes` how long it lasts:
+
+- `AIRPORT_CLOSURE`: the airport closes at `time` and opens again `minutes` later.
+- `TECHNICAL_FAULT`: the repair starts at `time` if the aircraft is on the ground, otherwise when it lands.
+- `FLIGHT_DELAY`: the problem is known at `time`; the extra minutes count from the moment the flight is otherwise ready to leave.
+- `CREW_SICKNESS`: the crew member falls ill at `time`; `minutes` stays empty.
+
 The first line of each file names the columns.

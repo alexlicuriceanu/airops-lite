@@ -16,30 +16,36 @@ One aircraft breaks down in London and needs five hours of repair:
 $ java -cp core/target/classes airops.app.AirOpsApplication disrupt aircraft_fault
 pushback-lite: airline operations simulator and disruption recovery engine
 
-Simulated scenario: aircraft fault
-  ! YR-PBD needs a repair of 300 min
-  On time: 69 of 74 flights (93.2%)
-  Delay, airline: 250 min
-  Delay, late incoming aircraft: 900 min
-  Average duty: cabin crew 9 h 06 min, captain 9 h 02 min, first officer 9 h 02 min
-  Crew over their duty limit: 6
-    longest: Cabin crew Ana Costache (CC017), 13 h 40 min instead of 12 h 00 min
-  Owed to passengers: EUR 201,600 for 5 flights
-    EU261: EUR 201,600
-  Recovery (plans compared: 29):
-    09:00 cancel PBK129 OTP-FCO, cancel PBK130 FCO-OTP, saves EUR 85,800
-  On time with recovery: 71 of 74 flights, 2 cancelled
-  Cost in EUR                   without         with
-    Passenger delay              55,200       12,000
-    Compensation                201,600      129,600
-    Cancellations                     0       27,000
-    Passenger care                    0       14,400
-    Crew overtime                12,000            0
-    Reserve crew                      0            0
-    Total                       268,800      183,000
-  Passengers notified: 432 on 3 flights
-    "Your flight PBK128 to Bucharest leaves at 12:00 instead of 07:50. You may be able to claim money: EU261."
-    "Your flight PBK129 to Rome is cancelled. You may be able to claim money: EU261."
+================================================================================
+Scenario: aircraft fault
+================================================================================
+
+Disruption (Bucharest time)
+  09:00  YR-PBD breaks down; the repair lasts until 14:00 (300 min)
+
+Resolution (plans compared: 29)
+  09:00  cancel PBK129 OTP-FCO, cancel PBK130 FCO-OTP
+         saves EUR 85,800
+
+Result
+                                Without recovery     With recovery
+  Flights on time                       69 of 74          71 of 74
+  Flights cancelled                            0                 2
+  Flights owed compensation                    5                 3
+  Crew over their duty limit                   6                 0
+
+  Delay, all flights added up
+    Airline                           4 h 10 min        4 h 10 min
+    Late incoming aircraft           15 h 00 min        0 h 00 min
+    Total                            19 h 10 min        4 h 10 min
+
+  Cost in EUR
+    Passenger delay                       55,200            12,000
+    Compensation                         201,600           129,600
+    Cancellations                              0            27,000
+    Passenger care                             0            14,400
+    Crew overtime                         12,000                 0
+    Total                                268,800           183,000
 ```
 
 Results on the sample scenarios:
@@ -60,7 +66,6 @@ Results on the sample scenarios:
 - **Compensation:** EU261 and US DOT rules as separate policies
 - **Recovery:** aircraft swaps, cancellations, reserve crew and early announcements, compared in parallel by one cost model
 - **Reports:** on-time performance, delay causes, aircraft use, crew hours and compensation, exported as text or CSV
-- **Notifications:** messages to passengers, delivered in the background by worker threads
 
 ## Build and run
 
@@ -121,7 +126,6 @@ flowchart LR
     cost --> scorer
     scorer -- cheapest plan --> plan
     result --> reports[Reports: text, CSV]
-    result --> notices[NotificationService]
 ```
 
 | Package | Contents |
@@ -135,7 +139,6 @@ flowchart LR
 | `recovery` | Recovery strategies, recovery actions with undo, and the cost model |
 | `compensation` | Passenger compensation policies |
 | `report` | Operations reports and their exporters |
-| `notification` | Messages to passengers, sent in the background |
 | `io` | CSV reading and the data loaders |
 | `common` | The generic repository, identifiers and the exception hierarchy |
 
@@ -156,7 +159,6 @@ The airline, its schedule, its crew and the scenarios are invented. These parts 
 - Duty limits and rest follow the EU rules (ORO.FTL.205 and 235), without their extensions and exceptions.
 - A flight with several causes of delay is judged by the main one, which decides whether the airline owes compensation.
 - The costs of a cancellation and of passenger time are rounded from the [EUROCONTROL Standard Inputs](https://ansperformance.eu/economics/cba/standard-inputs/latest/chapters/cancellation_cost.html). The costs of passenger care, crew overtime and reserves are estimates.
-- Notifications are not really sent; the application counts who would get one and shows examples.
 
 This project was made for an Advanced Java course. It is not meant for real operations or legal advice.
 

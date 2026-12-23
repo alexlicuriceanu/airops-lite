@@ -41,8 +41,8 @@ class PushbackApplicationTest {
         assertTrue(output().startsWith(AirOpsApplication.banner()));
         assertPrinted("Fictional Airline: 15 airports, 12 aircraft", "YR-PBL (B787) OTP-JFK-OTP",
                 "Crew: 146 on duty, 10 in reserve", "Report on the recorded day",
-                "Simulated scenario: aircraft fault", "Simulated scenario: normal day",
-                "Recovery: no change is worth it");
+                "Scenario: aircraft fault", "Scenario: normal day",
+                "Nothing: no change is worth it");
         assertEquals("", errors());
     }
 
@@ -66,19 +66,23 @@ class PushbackApplicationTest {
     void simulateAcceptsEveryDelay() {
         assertEquals(AirOpsApplication.SUCCESS, run("simulate", "bad_day"));
 
-        assertPrinted("Simulated scenario: bad day", "OTP closed for 90 min (weather)", "US DOT refund: EUR 39,600");
-        assertFalse(output().contains("Recovery"));
+        assertPrinted("Scenario: bad day", "Disruption (Bucharest time)",
+                "  05:45  OTP closes until 07:15 (90 min, weather)",
+                "  10:00  PBK113 will need 45 min more at the gate (airline)",
+                "  17:00  LHR closes until 19:00 (120 min, air traffic control)",
+                "  Flights on time                       24 of 74");
+        assertFalse(output().contains("With recovery"));
         assertFalse(output().contains("aircraft fault"));
     }
 
     @Test
-    void disruptRecoversAndNotifiesPassengers() {
+    void disruptComparesTheDayWithAndWithoutRecovery() {
         assertEquals(AirOpsApplication.SUCCESS, run("disrupt", "aircraft_fault"));
 
-        assertPrinted("Owed to passengers: EUR 201,600 for 5 flights",
-                "09:00 cancel PBK129 OTP-FCO, cancel PBK130 FCO-OTP, saves EUR 85,800",
-                "Passengers notified: 432 on 3 flights",
-                "\"Your flight PBK129 to Rome is cancelled. You may be able to claim money: EU261.\"");
+        assertPrinted("Resolution (plans compared: 29)",
+                "  09:00  YR-PBD breaks down; the repair lasts until 14:00 (300 min)",
+                "  09:00  cancel PBK129 OTP-FCO, cancel PBK130 FCO-OTP", "         saves EUR 85,800",
+                "    Compensation                         201,600           129,600");
     }
 
     @Test
@@ -86,7 +90,7 @@ class PushbackApplicationTest {
         assertEquals(AirOpsApplication.SUCCESS, run("simulate"));
 
         assertPrinted("aircraft fault", "bad day", "crew sickness", "morning fog", "normal day",
-                "replaced by someone on a day off");
+                "replaced by someone on a day off, ready at 18:00");
     }
 
     @Test

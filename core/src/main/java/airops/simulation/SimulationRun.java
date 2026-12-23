@@ -80,7 +80,7 @@ final class SimulationRun {
 
     private void prepareFlights() {
         plan.flightsByAircraft().forEach((aircraft, flights) -> {
-            statusByTailNumber.put(aircraft.tailNumber(), new AircraftStatus());
+            statusByTailNumber.put(aircraft.tailNumber(), new AircraftStatus(aircraft));
             for (Flight flight : flights) {
                 FlightProgress progress = new FlightProgress(flight);
                 plan.earliestDeparture(flight.number()).ifPresent(progress::holdUntil);
@@ -151,6 +151,9 @@ final class SimulationRun {
             case FlightApproaching approaching -> handleApproaching(approaching);
             case FlightLanded landed -> handleLanded(landed);
             case MaintenanceStarted started -> handleMaintenance(started);
+            case RepairStarted started -> {
+                // the aircraft is already grounded; the event only informs the listeners
+            }
             case ReserveCalled called -> {
                 // already arranged by the crew desk; the event only informs the listeners
             }
@@ -168,6 +171,9 @@ final class SimulationRun {
         AircraftStatus status = statusByTailNumber.get(fault.tailNumber());
         if (status != null) {
             status.needsRepair(fault.time(), fault.repairTime());
+            if (!status.isFlying()) {
+                add(new RepairStarted(fault.time(), status.aircraft(), fault.repairTime()));
+            }
         }
     }
 
@@ -262,6 +268,10 @@ final class SimulationRun {
         Aircraft aircraft = flight.aircraft();
         FlightProgress progress = progressOf(flight);
         progress.landed(landed.time());
+        Duration repair = statusOf(aircraft).repairAfterLanding();
+        if (repair.isPositive()) {
+            add(new RepairStarted(landed.time(), aircraft, repair));
+        }
         statusOf(aircraft).land(landed.time());
         maintenance.recordFlight(aircraft, progress.blockTime());
 

@@ -26,6 +26,9 @@ public final class NotificationService implements AutoCloseable {
     private final List<Notification> failed = new CopyOnWriteArrayList<>();
     private boolean closed;
 
+    /** Needed besides the interruption of the workers, because a channel may swallow that. */
+    private volatile boolean stopAtOnce;
+
     public NotificationService(NotificationChannel channel, int workers) {
         this.channel = channel;
         this.workers = workers;
@@ -50,10 +53,12 @@ public final class NotificationService implements AutoCloseable {
 
     private void deliverUntilStopped() {
         try {
-            Optional<Notification> next = queue.take();
-            while (next.isPresent()) {
+            while (!stopAtOnce) {
+                Optional<Notification> next = queue.take();
+                if (next.isEmpty()) {
+                    return;
+                }
                 deliver(next.get());
-                next = queue.take();
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -91,6 +96,7 @@ public final class NotificationService implements AutoCloseable {
                 queue.put(Optional.empty());
             }
         } catch (InterruptedException e) {
+            stopAtOnce = true;
             executor.shutdownNow();
             Thread.currentThread().interrupt();
         }

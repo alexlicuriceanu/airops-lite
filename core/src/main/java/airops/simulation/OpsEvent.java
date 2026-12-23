@@ -7,7 +7,7 @@ import java.time.Instant;
  */
 public sealed interface OpsEvent
         permits Disruption, FlightReady, FlightHeld, FlightDeparted, FlightApproaching,
-        FlightLanded, MaintenanceStarted, ReserveCalled {
+        FlightLanded, MaintenanceStarted, RepairStarted, ReserveCalled {
 
     Instant time();
 }

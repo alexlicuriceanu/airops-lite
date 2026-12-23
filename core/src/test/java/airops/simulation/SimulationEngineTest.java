@@ -138,6 +138,20 @@ class SimulationEngineTest {
     }
 
     @Test
+    void listenersHearWhenARepairReallyStarts() throws OperationsException {
+        List<RepairStarted> repairs = new ArrayList<>();
+        bus.subscribe(RepairStarted.class, repairs::add);
+
+        run(new TechnicalFault(at("07:30"), "YR-TSB", minutes(20)),
+                new TechnicalFault(at("08:10"), "YR-TSA", minutes(20)),
+                new TechnicalFault(at("08:30"), "YR-TSA", minutes(40)));
+
+        // the first aircraft is at the gate, the second one lands in Cluj at 09:00
+        assertEquals(List.of(new RepairStarted(at("07:30"), A320, minutes(20)),
+                new RepairStarted(at("09:00"), ATR72, minutes(60))), repairs);
+    }
+
+    @Test
     void disruptionsOfUnknownFlightsAndAircraftAreIgnored() throws OperationsException {
         assertDelays(List.of("L1 0", "T1 0", "T2 0", "L2 0", "T3 0"),
                 new FlightDelay(at("07:00"), "X9", minutes(30), DelayCause.AIRLINE),

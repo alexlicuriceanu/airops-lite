@@ -3,17 +3,39 @@ package airops.simulation;
 import java.time.Duration;
 import java.time.Instant;
 
+import airops.fleet.Aircraft;
+
 /**
  * Whether an aircraft can be used at a certain moment of the simulation.
  */
 final class AircraftStatus {
 
+    private final Aircraft aircraft;
     private boolean flying;
     private Duration repairAfterLanding = Duration.ZERO;
     private Instant availableFrom = Instant.MIN;
 
+    AircraftStatus(Aircraft aircraft) {
+        this.aircraft = aircraft;
+    }
+
+    Aircraft aircraft() {
+        return aircraft;
+    }
+
     Instant availableFrom() {
         return availableFrom;
+    }
+
+    boolean isFlying() {
+        return flying;
+    }
+
+    /**
+     * How long the repairs take that have to wait until the aircraft lands.
+     */
+    Duration repairAfterLanding() {
+        return repairAfterLanding;
     }
 
     void takeOff() {
