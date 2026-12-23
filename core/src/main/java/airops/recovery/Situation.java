@@ -13,6 +13,7 @@ import java.util.Set;
 import airops.crew.CrewMember;
 import airops.crew.Duty;
 import airops.fleet.Aircraft;
+import airops.network.Airport;
 import airops.network.DelayCause;
 import airops.network.Flight;
 import airops.network.FlightOutcome;
@@ -95,6 +96,13 @@ public final class Situation {
      */
     public List<Flight> flights() {
         return plan.flights();
+    }
+
+    /**
+     * The airport where the day begins.
+     */
+    public Airport base() {
+        return plan.schedule().flights().iterator().next().origin();
     }
 
     /**

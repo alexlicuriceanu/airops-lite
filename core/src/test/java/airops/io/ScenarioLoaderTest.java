@@ -50,15 +50,15 @@ class ScenarioLoaderTest {
     @Test
     void loadsEveryTypeOfDisruption() throws IOException, OperationsException {
         Path file = write("very_bad_day.csv", """
-                FLIGHT_DELAY,2027-06-14T09:00+03:00,PBK101,30,SECURITY
-                TECHNICAL_FAULT,2027-06-14T09:00+03:00,YR-PBA,60,
+                FLIGHT_DELAY,2027-06-14T09:00+03:00,FA101,30,SECURITY
+                TECHNICAL_FAULT,2027-06-14T09:00+03:00,YR-AAA,60,
                 AIRPORT_CLOSURE,2027-06-14T09:00+03:00,OTP,90,WEATHER
                 CREW_SICKNESS,2027-06-14T09:00+03:00,CP001,,
                 """);
 
         assertEquals(new Scenario("very bad day", List.of(
-                new FlightDelay(NINE_IN_BUCHAREST, "PBK101", Duration.ofMinutes(30), DelayCause.SECURITY),
-                new TechnicalFault(NINE_IN_BUCHAREST, "YR-PBA", Duration.ofMinutes(60)),
+                new FlightDelay(NINE_IN_BUCHAREST, "FA101", Duration.ofMinutes(30), DelayCause.SECURITY),
+                new TechnicalFault(NINE_IN_BUCHAREST, "YR-AAA", Duration.ofMinutes(60)),
                 new AirportClosure(NINE_IN_BUCHAREST, "OTP", Duration.ofMinutes(90), DelayCause.WEATHER),
                 new CrewSickness(NINE_IN_BUCHAREST, "CP001"))),
                 new ScenarioLoader(airline, crewPlan).load(file));
@@ -98,9 +98,9 @@ class ScenarioLoaderTest {
     @Test
     void loadsTheUsageOfTheFleet() throws IOException, OperationsException {
         Path file = Files.writeString(folder.resolve("maintenance.csv"),
-                "tail_number,hours_since_check,cycles_since_check\nYR-PBA,120,100\n");
+                "tail_number,hours_since_check,cycles_since_check\nYR-AAA,120,100\n");
 
-        assertEquals(List.of(new AircraftUsage(airline.findAircraft("YR-PBA").orElseThrow(), Duration.ofHours(120), 100)),
+        assertEquals(List.of(new AircraftUsage(airline.findAircraft("YR-AAA").orElseThrow(), Duration.ofHours(120), 100)),
                 new UsageLoader(airline).load(file));
     }
 

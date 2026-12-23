@@ -64,11 +64,11 @@ class RecoveryEngineTest {
         costModel = CostModel.standard(new CompensationCalculator(List.of(new Eu261Policy()), PASSENGERS),
                 PASSENGERS, crewPlan.roster());
         engine = new RecoveryEngine(simulation, new SequentialScorer(simulation, costModel),
-                RecoveryEngine.allStrategies());
+                RecoveryEngine.allStrategies(PASSENGERS));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"aircraft_fault", "bad_day", "crew_sickness", "morning_fog"})
+    @ValueSource(strings = {"aircraft_fault", "bad_day", "morning_fog"})
     void recoveringIsCheaperThanAcceptingTheDelay(String name) throws IOException, OperationsException {
         Scenario scenario = load(name);
 
@@ -94,6 +94,23 @@ class RecoveryEngineTest {
     }
 
     @Test
+    void anAircraftWithABreakSavesTheTripToRome() throws IOException, OperationsException {
+        Recovery recovery = engine.recover(load("aircraft_fault"));
+
+        assertEquals(1, recovery.decisions().size());
+        assertEquals("YR-AAG takes over FA119 OTP-FCO, FA120 FCO-OTP from YR-AAD",
+                recovery.decisions().get(0).plan().actions().get(0).toString());
+        // only the flight from London is late: 270 minutes and 400 euros for each of 100 passengers,
+        // and its crew of six works 30 minutes too long
+        assertEquals(9_000 + 40_000 + 3_600, costModel.costOf(recovery.result()).totalEuros());
+    }
+
+    @Test
+    void aFewLateFlightsAreAccepted() throws IOException, OperationsException {
+        assertEquals(List.of(), engine.recover(load("crew_sickness")).decisions());
+    }
+
+    @Test
     void aNormalDayIsLeftAlone() throws IOException, OperationsException {
         Recovery recovery = engine.recover(load("normal_day"));
 
@@ -107,16 +124,16 @@ class RecoveryEngineTest {
     void parallelScoringGivesTheSameDecisions(String name) throws IOException, OperationsException {
         try (ParallelScorer parallel = new ParallelScorer(simulation, costModel, 4)) {
             Recovery inParallel =
-                    new RecoveryEngine(simulation, parallel, RecoveryEngine.allStrategies()).recover(load(name));
+                    new RecoveryEngine(simulation, parallel, RecoveryEngine.allStrategies(PASSENGERS))
+                            .recover(load(name));
 
             assertEquals(engine.recover(load(name)).decisions(), inParallel.decisions());
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"bad_day", "crew_sickness"})
-    void laterDisruptionsDoNotChangeEarlierDecisions(String name) throws IOException, OperationsException {
-        Scenario scenario = load(name);
+    @Test
+    void laterDisruptionsDoNotChangeEarlierDecisions() throws IOException, OperationsException {
+        Scenario scenario = load("bad_day");
         List<Decision> all = engine.recover(scenario).decisions();
         Instant lastDecision = all.get(all.size() - 1).time();
 
@@ -125,11 +142,11 @@ class RecoveryEngineTest {
         List<Decision> expected = new ArrayList<>(all);
         expected.removeIf(decision -> decision.time().equals(lastDecision));
 
-        assertEquals(expected, engine.recover(new Scenario(name, earlier)).decisions());
+        assertEquals(expected, engine.recover(new Scenario("bad day", earlier)).decisions());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"aircraft_fault", "bad_day", "crew_sickness", "morning_fog"})
+    @ValueSource(strings = {"aircraft_fault", "bad_day", "morning_fog"})
     void decisionsDoNotChangeThePast(String name) throws IOException, OperationsException {
         Scenario scenario = load(name);
         SimulationResult before = simulation.run(scenario);
@@ -154,7 +171,7 @@ class RecoveryEngineTest {
 
     @Test
     void aPlanThatCannotBeAppliedIsReported() throws IOException, OperationsException {
-        Flight flight = simulation.originalPlan().flight("PBK101");
+        Flight flight = simulation.originalPlan().flight("FA101");
         CancelFlight cancel = new CancelFlight(flight, DelayCause.AIRLINE);
         List<RecoveryPlan> cancelledTwice = List.of(new RecoveryPlan(List.of(cancel, cancel)));
         Scenario scenario = load("normal_day");
@@ -170,7 +187,7 @@ class RecoveryEngineTest {
     @Test
     void scoringLeavesThePlanAsItWas() throws IOException, OperationsException {
         SequentialScorer scorer = new SequentialScorer(simulation, costModel);
-        Flight flight = simulation.originalPlan().flight("PBK101");
+        Flight flight = simulation.originalPlan().flight("FA101");
         RecoveryPlan cancel = new RecoveryPlan(List.of(new CancelFlight(flight, DelayCause.AIRLINE)));
 
         List<Long> costs = scorer.score(simulation.originalPlan(), load("normal_day"),

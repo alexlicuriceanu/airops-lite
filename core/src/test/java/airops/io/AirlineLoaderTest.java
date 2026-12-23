@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -130,12 +131,29 @@ class AirlineLoaderTest {
     }
 
     @Test
+    void theSampleScheduleHasTimeToSpare() throws IOException, OperationsException {
+        Airline airline = new AirlineLoader().load("Fictional Airline", Fixtures.sampleDataFolder());
+
+        for (Rotation rotation : airline.schedule().rotations()) {
+            Flight previous = null;
+            for (Flight flight : rotation.flights()) {
+                if (previous != null) {
+                    Duration spare = Duration.between(previous.scheduledArrival(), flight.scheduledDeparture())
+                            .minus(rotation.aircraft().minimumTurnaround());
+                    assertTrue(spare.toMinutes() >= 10, () -> "Too little time before " + flight);
+                }
+                previous = flight;
+            }
+        }
+    }
+
+    @Test
     void loadsTheSampleAirline() throws IOException, OperationsException {
         Airline airline = new AirlineLoader().load("Fictional Airline", Fixtures.sampleDataFolder());
 
         assertEquals(15, airline.airports().size());
         assertEquals(12, airline.fleet().size());
-        assertEquals(74, airline.schedule().flights().size());
+        assertEquals(50, airline.schedule().flights().size());
         assertEquals(12, airline.schedule().rotations().size());
         for (Rotation rotation : airline.schedule().rotations()) {
             assertTrue(rotation.path().startsWith("OTP-") && rotation.path().endsWith("-OTP"),

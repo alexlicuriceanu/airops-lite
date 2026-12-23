@@ -65,8 +65,8 @@ class SampleScenariosTest {
     void anAircraftFaultDelaysTheRestOfItsRotation() throws IOException, OperationsException {
         OperationsDay day = simulate("aircraft_fault.csv").day();
 
-        // PBK128 waits in London from 09:50 to 14:00 Bucharest time; each stop then makes up 10 minutes
-        assertEquals(Map.of("PBK128", 250L, "PBK129", 240L, "PBK130", 230L, "PBK131", 220L, "PBK132", 210L),
+        // FA118 waits in London from 10:00 to 14:30 Bucharest time; each stop then makes up 10 to 30 minutes
+        assertEquals(Map.of("FA118", 270L, "FA119", 240L, "FA120", 225L, "FA121", 200L, "FA122", 190L),
                 delays(day));
 
         // with 100 passengers each: one medium flight at 400 euros and four short ones at 250
@@ -82,8 +82,8 @@ class SampleScenariosTest {
         assertTrue(minutesByCause.get(DelayCause.WEATHER) > 0);
         assertTrue(minutesByCause.get(DelayCause.LATE_INCOMING_AIRCRAFT) > 0);
         assertEquals(0, minutesByCause.get(DelayCause.AIRLINE));
-        assertFalse(delays(day).containsKey("PBK101"), "the first flight leaves before the fog");
-        assertEquals(135, delays(day).get("PBK127"), "Otopeni opens at 08:15 instead of 06:00");
+        assertFalse(delays(day).containsKey("FA105"), "the break at noon stops the delay of the morning");
+        assertEquals(135, delays(day).get("FA117"), "Otopeni opens at 08:15 instead of 06:00");
         assertEquals(0, compensation(day).totalEuros());
     }
 
@@ -92,13 +92,12 @@ class SampleScenariosTest {
         SimulationResult result = simulate("crew_sickness.csv");
         Map<String, Long> delays = delays(result.day());
 
-        assertEquals(30, delays.get("PBK127"), "a captain is called at 05:00 and ready at 06:30");
-        assertFalse(delays.containsKey("PBK157"), "the reserve is ready at 07:00, in time for 07:15");
-        assertEquals(210, delays.get("PBK134"), "the first officer first has to travel to Paris");
-        assertEquals(190, delays.get("PBK165"), "without a reserve, someone on a day off is ready at 18:00");
-        assertEquals(10, delays.get("PBK129"), "the reserve is on time; the aircraft is still late from PBK127");
-        assertEquals(7, compensation(result.day()).flights());
-        assertFalse(new CrewReport(result.duties(), result.day()).overLimit().isEmpty());
+        assertEquals(30, delays.get("FA117"), "a captain is called at 05:00 and ready at 06:30");
+        assertFalse(delays.containsKey("FA139"), "the reserve is ready at 07:00, in time for 07:15");
+        assertEquals(200, delays.get("FA124"), "the first officer first has to travel to Paris");
+        assertEquals(60, delays.get("FA145"), "without a reserve, someone on a day off is ready at 18:00");
+        assertFalse(delays.containsKey("FA119"), "called early enough");
+        assertEquals(1, compensation(result.day()).flights());
     }
 
     private SimulationResult simulate(String scenarioFile) throws IOException, OperationsException {

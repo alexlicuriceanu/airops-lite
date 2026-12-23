@@ -39,8 +39,8 @@ class PushbackApplicationTest {
         assertEquals(AirOpsApplication.SUCCESS, run());
 
         assertTrue(output().startsWith(AirOpsApplication.banner()));
-        assertPrinted("Fictional Airline: 15 airports, 12 aircraft", "YR-PBL (B787) OTP-JFK-OTP",
-                "Crew: 146 on duty, 10 in reserve",
+        assertPrinted("Fictional Airline: 15 airports, 12 aircraft", "YR-AAL (B787) OTP-JFK-OTP",
+                "Crew: 132 on duty, 10 in reserve",
                 "Report on the scenario \"bad day\", with recovery",
                 "Report on the scenario \"normal day\", with recovery",
                 "Scenario: aircraft fault", "Scenario: normal day",
@@ -53,7 +53,7 @@ class PushbackApplicationTest {
     void scheduleShowsTheRotations() {
         assertEquals(AirOpsApplication.SUCCESS, run("schedule"));
 
-        assertPrinted("YR-PBL (B787) OTP-JFK-OTP");
+        assertPrinted("YR-AAL (B787) OTP-JFK-OTP");
         assertFalse(output().contains("Report"));
     }
 
@@ -62,7 +62,7 @@ class PushbackApplicationTest {
         assertEquals(AirOpsApplication.SUCCESS, run("report", "aircraft_fault"));
 
         assertPrinted("Report on the scenario \"aircraft fault\", with recovery",
-                "  Cancelled                  2", "Time flown by aircraft", "Crew over their duty limit: 0");
+                "  Cancelled                  0", "Time flown by aircraft", "Crew over their duty limit: 6");
         assertFalse(output().contains("bad day"));
         assertFalse(output().contains("Resolution"));
     }
@@ -79,8 +79,9 @@ class PushbackApplicationTest {
     void reportShowsTheRecordedDay() {
         assertEquals(AirOpsApplication.SUCCESS, run("report", "recorded_day"));
 
-        assertPrinted("Report on the recorded day (from outcomes.csv, not simulated)", "  Scheduled                 74", "  Cancelled                  4",
-                "Crew over their duty limit: 16");
+        assertPrinted("Report on the recorded day (from outcomes.csv, not simulated)", "  Scheduled                 50",
+                "  Cancelled                  4",
+                "Crew over their duty limit: 0");
     }
 
     @Test
@@ -89,9 +90,9 @@ class PushbackApplicationTest {
 
         assertPrinted("Scenario: bad day", "Disruption (Bucharest time)",
                 "  05:45  OTP closes until 07:15 (90 min, weather)",
-                "  10:00  PBK113 will need 45 min more at the gate (airline)",
+                "  10:00  FA109 will need 45 min more at the gate (airline)",
                 "  17:00  LHR closes until 19:00 (120 min, air traffic control)",
-                "  Flights on time                       24 of 74");
+                "  Flights on time                       24 of 50");
         assertFalse(output().contains("With recovery"));
         assertFalse(output().contains("aircraft fault"));
     }
@@ -100,10 +101,11 @@ class PushbackApplicationTest {
     void disruptComparesTheDayWithAndWithoutRecovery() {
         assertEquals(AirOpsApplication.SUCCESS, run("disrupt", "aircraft_fault"));
 
-        assertPrinted("Resolution (plans compared: 29)",
-                "  09:00  YR-PBD breaks down; the repair lasts until 14:00 (300 min)",
-                "  09:00  cancel PBK129 OTP-FCO, cancel PBK130 FCO-OTP", "         saves EUR 85,800",
-                "    Compensation                         201,600           129,600");
+        assertPrinted("Resolution (plans compared: 35)",
+                "  09:30  YR-AAD breaks down; the repair lasts until 14:30 (300 min)",
+                "  09:30  YR-AAG takes over FA119 OTP-FCO, FA120 FCO-OTP from YR-AAD",
+                "         saves EUR 192,240",
+                "    Compensation                         201,600            57,600");
     }
 
     @Test
@@ -130,7 +132,7 @@ class PushbackApplicationTest {
 
         assertEquals(AirOpsApplication.SUCCESS, run("export", "csv", file.toString(), "aircraft_fault"));
 
-        assertTrue(Files.readAllLines(file).contains("Flights,Cancelled,value,2"));
+        assertTrue(Files.readAllLines(file).contains("Flights,Less than 15 min late,value,49"));
     }
 
     @Test

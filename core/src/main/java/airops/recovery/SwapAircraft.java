@@ -1,10 +1,7 @@
 package airops.recovery;
 
 import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
-import java.util.Optional;
 
 import airops.fleet.Aircraft;
 import airops.network.Flight;
@@ -27,24 +24,11 @@ public record SwapAircraft(Aircraft first, Aircraft second, List<Flight> firstFl
 
     @Override
     public Runnable applyTo(OperationsPlan plan) {
-        Deque<Runnable> undo = new ArrayDeque<>();
-        for (Flight flight : firstFlights) {
-            undo.push(assign(plan, flight.number(), second));
-        }
-        for (Flight flight : secondFlights) {
-            undo.push(assign(plan, flight.number(), first));
-        }
-        return () -> undo.forEach(Runnable::run);
-    }
-
-    private Runnable assign(OperationsPlan plan, String number, Aircraft aircraft) {
-        Aircraft previousAircraft = plan.flight(number).aircraft();
-        Optional<Instant> previousDeparture = plan.earliestDeparture(number);
-        plan.assign(number, aircraft);
-        plan.setEarliestDeparture(number, Optional.of(readyFrom));
+        Runnable undoFirst = new MoveFlights(firstFlights, first, second, readyFrom).applyTo(plan);
+        Runnable undoSecond = new MoveFlights(secondFlights, second, first, readyFrom).applyTo(plan);
         return () -> {
-            plan.assign(number, previousAircraft);
-            plan.setEarliestDeparture(number, previousDeparture);
+            undoSecond.run();
+            undoFirst.run();
         };
     }
 

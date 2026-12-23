@@ -52,6 +52,7 @@ class RecoveryActionTest {
 
     static List<RecoveryAction> everyAction() {
         return List.of(
+                new MoveFlights(List.of(T3), ATR72, OTHER, TEN),
                 new SwapAircraft(ATR72, OTHER, List.of(T3), List.of(U1), TEN),
                 new CancelFlight(T3, DelayCause.WEATHER),
                 new DelayFlight(U1, TEN.plusSeconds(3 * 3600)),
@@ -136,6 +137,7 @@ class RecoveryActionTest {
         }
 
         assertEquals(List.of(
+                "YR-TSD takes over T3 OTP-CLJ from YR-TSA",
                 "swap YR-TSA (from T3) with YR-TSD (from U1)",
                 "cancel T3 OTP-CLJ",
                 "announce U1 120 min late",

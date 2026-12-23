@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.ToIntFunction;
 
 import airops.common.OperationsException;
 import airops.network.Flight;
@@ -45,10 +46,12 @@ public final class RecoveryEngine {
 
     /**
      * Every strategy that the airline knows.
+     *
+     * @param passengerCount how many passengers a flight carries
      */
-    public static List<RecoveryStrategy> allStrategies() {
-        return List.of(new SwapStrategy(), new CancelRoundTripStrategy(), new ReserveCrewStrategy(),
-                new AnnounceDelaysStrategy());
+    public static List<RecoveryStrategy> allStrategies(ToIntFunction<Flight> passengerCount) {
+        return List.of(new TakeOverStrategy(passengerCount), new SwapStrategy(), new CancelRoundTripStrategy(),
+                new ReserveCrewStrategy(), new AnnounceDelaysStrategy());
     }
 
     public Recovery recover(Scenario scenario) throws OperationsException {

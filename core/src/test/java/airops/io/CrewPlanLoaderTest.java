@@ -54,7 +54,7 @@ class CrewPlanLoaderTest {
     void theSampleRosterIsLegalAndComplete() throws IOException, OperationsException {
         CrewPlan plan = new CrewPlanLoader().load(airline, Fixtures.sampleDataFolder());
 
-        assertEquals(146, plan.roster().duties().size());
+        assertEquals(132, plan.roster().duties().size());
         assertEquals(10, plan.reserves().size());
     }
 
@@ -67,8 +67,8 @@ class CrewPlanLoaderTest {
         assertEquals("JFK", captain.profile().location().code());
         assertEquals(new LastDuty(Instant.parse("2027-06-13T15:00:00Z"), Duration.ofHours(8)),
                 captain.profile().lastDuty());
-        assertTrue(captain.isQualifiedFor(airline.findAircraft("YR-PBK").orElseThrow()));
-        assertFalse(captain.isQualifiedFor(airline.findAircraft("YR-PBL").orElseThrow()));
+        assertTrue(captain.isQualifiedFor(airline.findAircraft("YR-AAK").orElseThrow()));
+        assertFalse(captain.isQualifiedFor(airline.findAircraft("YR-AAL").orElseThrow()));
         assertInstanceOf(FirstOfficer.class, crew.get(1));
         assertInstanceOf(CabinCrew.class, crew.get(2));
     }
@@ -89,8 +89,8 @@ class CrewPlanLoaderTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "K9,PBK127 PBK128 | Unknown crew member: K9",
-        "K1,PBK127 PBK999 | Unknown flight: PBK999"
+        "K9,FA117 FA118 | Unknown crew member: K9",
+        "K1,FA117 FA999 | Unknown flight: FA999"
     })
     void pointsToTheLineWithAnInvalidDuty(String line, String expectedProblem) throws IOException {
         write(CREW, ROSTER + line);
@@ -102,7 +102,7 @@ class CrewPlanLoaderTest {
 
     @Test
     void refusesARosterThatLeavesFlightsWithoutCrew() throws IOException {
-        write(CREW, ROSTER + "K1,PBK127 PBK128\n");
+        write(CREW, ROSTER + "K1,FA117 FA118\n");
 
         assertThrows(IncompleteCrewException.class, this::load);
     }

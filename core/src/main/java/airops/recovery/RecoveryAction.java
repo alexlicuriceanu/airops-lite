@@ -6,7 +6,8 @@ import airops.simulation.OperationsPlan;
  * One change to the plan of the day. Actions are commands: they are created without changing anything, and every
  * change they make can be undone.
  */
-public sealed interface RecoveryAction permits SwapAircraft, CancelFlight, DelayFlight, AssignReserveCrew {
+public sealed interface RecoveryAction permits MoveFlights, SwapAircraft, CancelFlight, DelayFlight,
+        AssignReserveCrew {
 
     /**
      * Changes the plan.

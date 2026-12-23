@@ -6,11 +6,11 @@
 
 **pushback-lite** is an airline operations simulator and disruption recovery engine, written in Java 21 without any libraries besides JUnit.
 
-It plays one day of a fictional European airline based at Bucharest Otopeni (OTP), event by event: 74 flights, 12 aircraft and 156 crew members. When a technical fault, bad weather or a sick crew member breaks the plan, it tries out many ways to recover, carries out the cheapest, and reports what the day cost, including passenger compensation under EU Regulation 261/2004.
+It plays one day of a fictional European airline based at Bucharest Otopeni (OTP), event by event: 50 flights, 12 aircraft and 142 crew members. When a technical fault, bad weather or a sick crew member breaks the plan, it tries out many ways to recover, carries out the cheapest, and reports what the day cost, including passenger compensation under EU Regulation 261/2004.
 
 ## What it looks like
 
-One aircraft breaks down in London and needs five hours of repair:
+One aircraft breaks down in London and needs five hours of repair. Another one has a break at midday and takes over its trip to Rome:
 
 ```text
 $ java -cp core/target/classes airops.app.AirOpsApplication disrupt aircraft_fault
@@ -21,41 +21,39 @@ Scenario: aircraft fault
 ================================================================================
 
 Disruption (Bucharest time)
-  09:00  YR-PBD breaks down; the repair lasts until 14:00 (300 min)
+  09:30  YR-AAD breaks down; the repair lasts until 14:30 (300 min)
 
-Resolution (plans compared: 29)
-  09:00  cancel PBK129 OTP-FCO, cancel PBK130 FCO-OTP
-         saves EUR 85,800
+Resolution (plans compared: 35)
+  09:30  YR-AAG takes over FA119 OTP-FCO, FA120 FCO-OTP from YR-AAD
+         saves EUR 192,240
 
 Result
                                 Without recovery     With recovery
-  Flights on time                       69 of 74          71 of 74
-  Flights cancelled                            0                 2
-  Flights owed compensation                    5                 3
-  Crew over their duty limit                   6                 0
+  Flights on time                       45 of 50          49 of 50
+  Flights cancelled                            0                 0
+  Flights owed compensation                    5                 1
+  Crew over their duty limit                  12                 6
 
   Delay, all flights added up
-    Airline                           4 h 10 min        4 h 10 min
-    Late incoming aircraft           15 h 00 min        0 h 00 min
-    Total                            19 h 10 min        4 h 10 min
+    Airline                           4 h 30 min        4 h 30 min
+    Late incoming aircraft           14 h 15 min        0 h 00 min
+    Total                            18 h 45 min        4 h 30 min
 
   Cost in EUR
-    Passenger delay                       55,200            12,000
-    Compensation                         201,600           129,600
-    Cancellations                              0            27,000
-    Passenger care                             0            14,400
-    Crew overtime                         12,000                 0
-    Total                                268,800           183,000
+    Passenger delay                       54,000            12,960
+    Compensation                         201,600            57,600
+    Crew overtime                         10,800             3,600
+    Total                                266,400            74,160
 ```
 
 Results on the sample scenarios:
 
 | Scenario | Cost without recovery | Cost with recovery | Saved | Plans compared |
 | --- | ---: | ---: | ---: | ---: |
-| Aircraft fault | €268,800 | €183,000 | 32% | 29 |
-| Bad day | €743,547 | €543,347 | 27% | 533 |
-| Crew sickness | €430,193 | €301,740 | 30% | 107 |
-| Morning fog | €227,427 | €216,627 | 5% | 378 |
+| Aircraft fault | €266,400 | €74,160 | 72% | 35 |
+| Bad day | €500,853 | €420,913 | 16% | 302 |
+| Crew sickness | €75,500 | €75,500 | 0% | 51 |
+| Morning fog | €101,207 | €93,767 | 7% | 111 |
 
 ## Features
 
@@ -64,7 +62,7 @@ Results on the sample scenarios:
 - **Fleet and maintenance:** aircraft types, flight hours and cycles, regular checks, technical faults
 - **Crew legality:** type ratings, duty limits and rest, checked by a chain of rules; reserves replace sick crew members
 - **Compensation:** EU261 and US DOT rules as separate policies
-- **Recovery:** aircraft swaps, cancellations, reserve crew and early announcements, compared in parallel by one cost model
+- **Recovery:** free aircraft that take over flights, aircraft swaps, cancellations, reserve crew and early announcements, compared in parallel by one cost model
 - **Reports:** on-time performance, delay causes, aircraft use, crew hours and compensation, exported as text or CSV
 
 ## Build and run
@@ -103,11 +101,11 @@ The file starts like this:
 
 ```csv
 table,row,column,value
-Flights,Scheduled,value,74
-Flights,Operated,value,74
+Flights,Scheduled,value,50
+Flights,Operated,value,50
 Flights,Cancelled,value,0
-Flights,Less than 15 min late,value,24
-Flights,"On time, percent",value,32.4
+Flights,Less than 15 min late,value,25
+Flights,"On time, percent",value,50.0
 ```
 
 ## How it works
@@ -158,6 +156,9 @@ The airline, its schedule, its crew and the scenarios are invented. These parts 
 - 80% of the seats are sold. Individual bookings and connections are not modelled.
 - Duty limits and rest follow the EU rules (ORO.FTL.205 and 235), without their extensions and exceptions.
 - A flight with several causes of delay is judged by the main one, which decides whether the airline owes compensation.
+- The schedule has time to spare, as real ones do: at least 10 minutes more than needed at every stop, and a break at midday for most aircraft. See [data/README.md](data/README.md).
+- No aircraft is kept on standby, and none is flown empty to another airport.
+- How long passengers of a cancelled flight wait for another one is not counted.
 - The costs of a cancellation and of passenger time are rounded from the [EUROCONTROL Standard Inputs](https://ansperformance.eu/economics/cba/standard-inputs/latest/chapters/cancellation_cost.html). The costs of passenger care, crew overtime and reserves are estimates.
 
 This project was made for an Advanced Java course. It is not meant for real operations or legal advice.

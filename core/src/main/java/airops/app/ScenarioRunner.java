@@ -3,7 +3,6 @@ package airops.app;
 import java.io.PrintStream;
 import java.util.List;
 import java.util.Locale;
-import java.util.StringJoiner;
 
 import airops.airline.Airline;
 import airops.common.OperationsException;
@@ -17,6 +16,7 @@ import airops.recovery.CostModel;
 import airops.recovery.Decision;
 import airops.recovery.ParallelScorer;
 import airops.recovery.Recovery;
+import airops.recovery.RecoveryAction;
 import airops.recovery.RecoveryEngine;
 import airops.simulation.EventBus;
 import airops.simulation.Scenario;
@@ -62,7 +62,7 @@ final class ScenarioRunner implements AutoCloseable {
 
         SimulationEngine silent = new SimulationEngine(airline.schedule(), maintenance, crewPlan, new EventBus());
         this.scorer = new ParallelScorer(silent, costModel, Runtime.getRuntime().availableProcessors());
-        this.recoveryEngine = new RecoveryEngine(silent, scorer, RecoveryEngine.allStrategies());
+        this.recoveryEngine = new RecoveryEngine(silent, scorer, RecoveryEngine.allStrategies(passengers));
     }
 
     /**
@@ -115,9 +115,11 @@ final class ScenarioRunner implements AutoCloseable {
             out.println("  Nothing: no change is worth it");
         }
         for (Decision decision : recovery.decisions()) {
-            StringJoiner actions = new StringJoiner(", ");
-            decision.plan().actions().forEach(action -> actions.add(action.toString()));
-            line("  %s  %s", log.time(decision.time()), actions);
+            String time = log.time(decision.time());
+            for (RecoveryAction action : decision.plan().actions()) {
+                line("  %s  %s", time, action);
+                time = " ".repeat(time.length());
+            }
             line("         saves EUR %,d", decision.savedEuros());
         }
     }

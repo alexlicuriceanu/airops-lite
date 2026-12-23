@@ -58,6 +58,76 @@ class RecoveryStrategyTest {
 
     private static final Disruption LONG_REPAIR = new TechnicalFault(at("11:00"), "YR-TSA", Duration.ofHours(4));
 
+    /** Flights besides the usual ones, with their own crew. */
+    private final List<Flight> eveningFlights = new ArrayList<>();
+    private final List<CrewMember> reservePilots = new ArrayList<>();
+
+    @Test
+    void anAircraftThatIsFreeUntilTheEveningTakesOver() throws OperationsException {
+        addEveningAircraft("ATR72");
+
+        assertEquals(List.of("YR-TSE takes over T3 OTP-CLJ, T4 CLJ-OTP from YR-TSA"),
+                propose(new TakeOverStrategy(flight -> 50), "11:00", LONG_REPAIR));
+    }
+
+    @Test
+    void anAircraftTakesOverARoundTripBeforeItsOwnFlights() throws OperationsException {
+        // the second turboprop is free until U1 at 13:00, but not while T3 and T4 are planned
+        assertEquals(List.of("YR-TSD takes over T1 OTP-CLJ, T2 CLJ-OTP from YR-TSA"),
+                propose(new TakeOverStrategy(flight -> 50), "07:00",
+                        new TechnicalFault(at("07:00"), "YR-TSA", Duration.ofHours(8))));
+    }
+
+    @Test
+    void withoutSpareTimeNoAircraftTakesOver() throws OperationsException {
+        assertEquals(List.of(), propose(new TakeOverStrategy(flight -> 50), "11:00", LONG_REPAIR));
+    }
+
+    @Test
+    void everyPassengerNeedsASeat() throws OperationsException {
+        addEveningAircraft("ATR72");
+
+        assertEquals(List.of(), propose(new TakeOverStrategy(flight -> 71), "07:00",
+                new TechnicalFault(at("07:00"), "YR-TSB", Duration.ofHours(4))));
+    }
+
+    @Test
+    void aLargerAircraftNeedsMoreCabinCrewThanThereIs() throws OperationsException {
+        addEveningAircraft("A320");
+
+        assertEquals(List.of(), propose(new TakeOverStrategy(flight -> 50), "11:00", LONG_REPAIR));
+    }
+
+    @Test
+    void anotherTypeNeedsOtherPilots() throws OperationsException {
+        addEveningAircraft("B737");
+        Disruption fault = new TechnicalFault(at("06:00"), "YR-TSB", Duration.ofHours(6));
+
+        assertEquals(List.of(), propose(new TakeOverStrategy(flight -> 100), "06:00", fault));
+
+        reservePilots.add(captain("R2", "B737"));
+        assertEquals(List.of(), propose(new TakeOverStrategy(flight -> 100), "06:00", fault),
+                "one pilot is not enough");
+
+        reservePilots.add(firstOfficer("R3", "B737"));
+        assertEquals(List.of("YR-TSE takes over L1 OTP-LHR, L2 LHR-OTP from YR-TSB, "
+                + "Captain Name R2 (R2) takes over from Captain Name L-C (L-C) at L1, "
+                + "First officer Name R3 (R3) takes over from First officer Name L-F (L-F) at L1"),
+                propose(new TakeOverStrategy(flight -> 100), "06:00", fault));
+    }
+
+    @Test
+    void aPilotWhoStandsInForASickColleagueIsNotReplacedAgain() throws OperationsException {
+        addEveningAircraft("B737");
+        reservePilots.add(captain("R2", "A320"));
+        reservePilots.add(captain("R3", "B737"));
+        reservePilots.add(captain("R4", "B737"));
+
+        assertEquals(List.of(), propose(new TakeOverStrategy(flight -> 100), "06:00",
+                new CrewSickness(at("06:00"), "L-C"),
+                new TechnicalFault(at("06:00"), "YR-TSB", Duration.ofHours(6))));
+    }
+
     @Test
     void aLateAircraftChangesPlacesWithOneOfTheSameType() throws OperationsException {
         assertEquals(List.of("swap YR-TSA (from T3) with YR-TSD (from U1)"),
@@ -132,10 +202,24 @@ class RecoveryStrategyTest {
                 new TechnicalFault(at("10:41"), "YR-TSA", Duration.ofMinutes(200))));
     }
 
-    private static List<String> propose(RecoveryStrategy strategy, String now, Disruption... disruptions)
+    /**
+     * Adds an aircraft whose only flights are in the evening.
+     */
+    private void addEveningAircraft(String type) {
+        Aircraft aircraft = new AircraftFactory().create(type, "YR-TSE");
+        eveningFlights.add(flight("E1", OTP, "18:00", CLJ, "19:00", aircraft));
+        eveningFlights.add(flight("E2", CLJ, "20:00", OTP, "21:00", aircraft));
+    }
+
+    private List<String> propose(RecoveryStrategy strategy, String now, Disruption... disruptions)
             throws OperationsException {
-        Schedule schedule = Schedule.of(List.of(T1, T2, T3, T4, U1, U2, L1, L2));
+        List<Flight> flights = new ArrayList<>(List.of(T1, T2, T3, T4, U1, U2, L1, L2));
+        flights.addAll(eveningFlights);
+        Schedule schedule = Schedule.of(flights);
         List<Duty> duties = new ArrayList<>();
+        if (!eveningFlights.isEmpty()) {
+            addCrew(duties, "E", 4, eveningFlights.toArray(new Flight[0]));
+        }
         addCrew(duties, "A", 2, T1, T2);
         addCrew(duties, "B", 2, T3, T4);
         addCrew(duties, "U", 2, U1, U2);
@@ -145,6 +229,7 @@ class RecoveryStrategyTest {
             crew.add(duty.crewMember());
         }
         crew.add(cabinCrew("R1"));
+        crew.addAll(reservePilots);
 
         SimulationEngine simulation = new SimulationEngine(schedule,
                 new MaintenanceTracker(MaintenanceProgram.STANDARD, List.of()),
