@@ -6,7 +6,7 @@
 
 It runs the day of a fictional European airline based at Bucharest Otopeni (OTP): a fleet of aircraft, their crews and their passengers, replayed event by event. When a delay, a technical fault, bad weather or a sick crew member breaks the plan, it compares several ways to recover, picks the cheapest, and reports what the day cost, including passenger compensation under EU Regulation 261/2004.
 
-> **Status:** milestone M2. The sample airline loads from CSV files into a validated schedule, and a report shows how a recorded day went; the other features below arrive milestone by milestone.
+> **Status:** milestone M4. The sample airline loads from CSV files, a report shows how a recorded day went, and scenarios such as morning fog or an aircraft fault are simulated event by event; crew, passengers and recovery below arrive milestone by milestone.
 
 ## Planned features
 
@@ -29,7 +29,7 @@ It runs the day of a fictional European airline based at Bucharest Otopeni (OTP)
 # compile, run the tests and check that line coverage is at least 75%
 mvn verify
 
-# print the schedule of the sample airline and a report on a recorded day
+# print the schedule, a report on a recorded day and the result of every scenario
 java -cp core/target/classes airops.app.AirOpsApplication
 ```
 
@@ -41,7 +41,7 @@ The coverage report is written to `core/target/site/jacoco/index.html`.
 pushback/
 ├── pom.xml                 parent: Java version, plugin versions, module list
 ├── .github/workflows/      build and test on every push
-├── data/                   the sample airline: airports, aircraft, flights and a recorded day
+├── data/                   the sample airline, a recorded day and the scenarios to simulate
 └── core/                   pure Java: the domain model, simulation, recovery and reports
 ```
 
@@ -66,7 +66,7 @@ pushback/
 - [x] M0: Project setup
 - [x] M1: Domain model and data loading
 - [x] M2: Operations reports
-- [ ] M4: Simulation engine and compensation
+- [x] M4: Simulation engine and compensation
 - [ ] M5: Crew and legality
 - [ ] M6: Passengers and connections
 - [ ] M7: Recovery engine

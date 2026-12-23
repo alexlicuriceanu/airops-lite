@@ -39,6 +39,9 @@ class PushbackApplicationTest {
         assertTrue(output.contains("Fictional Airline: 15 airports, 12 aircraft"));
         assertTrue(output.contains("YR-PBL (B787) OTP-JFK-OTP"));
         assertTrue(output.contains("Flights: 74 scheduled, 70 operated, 4 cancelled"));
+        assertTrue(output.contains("Simulated scenario: aircraft fault"));
+        assertTrue(output.contains("Owed to passengers: EUR 201,600 for 5 flights"));
+        assertTrue(output.contains("US DOT refund: EUR 39,600"));
         assertEquals("", err.toString(StandardCharsets.UTF_8));
     }
 

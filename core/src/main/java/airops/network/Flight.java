@@ -44,6 +44,13 @@ public abstract sealed class Flight implements Identifiable<String> permits Shor
      */
     public abstract int eu261AmountEuros();
 
+    /**
+     * The same amount for a flight that was operated, but arrived this late.
+     */
+    public int eu261AmountEuros(Duration arrivalDelay) {
+        return eu261AmountEuros();
+    }
+
     @Override
     public final String id() {
         return number;

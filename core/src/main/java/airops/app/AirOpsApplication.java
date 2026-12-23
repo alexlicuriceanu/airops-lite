@@ -6,8 +6,12 @@ import java.nio.file.Path;
 
 import airops.airline.Airline;
 import airops.common.OperationsException;
+import airops.fleet.MaintenanceProgram;
+import airops.fleet.MaintenanceTracker;
 import airops.io.AirlineLoader;
 import airops.io.OutcomeLoader;
+import airops.io.ScenarioLoader;
+import airops.io.UsageLoader;
 import airops.network.OperationsDay;
 import airops.network.Rotation;
 import airops.network.Schedule;
@@ -17,8 +21,8 @@ import airops.report.OpsReportPrinter;
 /**
  * Entry point of pushback-lite.
  * <p>
- * For now it loads the airline from a data folder, then prints its schedule and a report on a recorded day;
- * the {@code simulate}, {@code disrupt}, {@code report} and {@code export} commands arrive in later milestones.
+ * For now it loads the airline from a data folder, prints its schedule and a report on a recorded day, and simulates
+ * every scenario; the {@code simulate}, {@code disrupt}, {@code report} and {@code export} commands arrive in later milestones.
  */
 public final class AirOpsApplication {
 
@@ -53,6 +57,8 @@ public final class AirOpsApplication {
             Airline airline = new AirlineLoader().load(AIRLINE_NAME, dataFolder);
             printSummary(airline, out);
             printReport(loadRecordedDay(airline.schedule(), dataFolder), out);
+            new ScenarioRunner(airline, loadMaintenance(airline, dataFolder), out)
+                    .run(new ScenarioLoader(airline).loadAll(dataFolder.resolve("scenarios")));
             return true;
         } catch (IOException e) {
             err.println("Cannot read the data files: " + e);
@@ -77,6 +83,12 @@ public final class AirOpsApplication {
     private static OperationsDay loadRecordedDay(Schedule schedule, Path dataFolder)
             throws IOException, OperationsException {
         return OperationsDay.of(schedule, new OutcomeLoader(schedule).load(dataFolder.resolve("outcomes.csv")));
+    }
+
+    private static MaintenanceTracker loadMaintenance(Airline airline, Path dataFolder)
+            throws IOException, OperationsException {
+        return new MaintenanceTracker(MaintenanceProgram.STANDARD,
+                new UsageLoader(airline).load(dataFolder.resolve("maintenance.csv")));
     }
 
     private static void printReport(OperationsDay day, PrintStream out) {
