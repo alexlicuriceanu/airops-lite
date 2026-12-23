@@ -31,7 +31,7 @@ It runs the day of a fictional European airline based at Bucharest Otopeni (OTP)
 mvn verify
 
 # load the sample airline and print its schedule
-java -cp pushback-core/target/classes ro.upb.pushback.app.PushbackApplication
+java -cp pushback-core/target/classes ro.upb.airops.app.AirOpsApplication
 ```
 
 The coverage report is written to `pushback-core/target/site/jacoco/index.html`.
