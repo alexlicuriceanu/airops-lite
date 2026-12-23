@@ -3,13 +3,13 @@ package ro.upb.pushback.fleet;
 import java.time.Duration;
 
 /**
- * A small jet for short routes, such as the Embraer E195.
+ * A propeller-driven aircraft for short regional routes, such as the ATR 72.
  */
-public final class RegionalJet extends Aircraft {
+public final class Turboprop extends Aircraft {
 
     private static final Duration MINIMUM_TURNAROUND = Duration.ofMinutes(30);
 
-    public RegionalJet(String tailNumber, AircraftSpec spec) {
+    public Turboprop(String tailNumber, AircraftSpec spec) {
         super(tailNumber, spec);
     }
 
@@ -19,7 +19,7 @@ public final class RegionalJet extends Aircraft {
     }
 
     @Override
-    public RegionalJet copyAs(String newTailNumber) {
-        return new RegionalJet(newTailNumber, spec());
+    public Turboprop copyAs(String newTailNumber) {
+        return new Turboprop(newTailNumber, spec());
     }
 }

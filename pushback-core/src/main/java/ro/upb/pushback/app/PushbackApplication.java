@@ -20,7 +20,7 @@ public final class PushbackApplication {
     static final String NAME = "pushback-lite";
     static final String DESCRIPTION = "airline operations simulator and disruption recovery engine";
 
-    private static final String AIRLINE_NAME = "Pushback Air";
+    private static final String AIRLINE_NAME = "Fictional Airline";
     private static final String DEFAULT_DATA_FOLDER = "data";
 
     private PushbackApplication() {

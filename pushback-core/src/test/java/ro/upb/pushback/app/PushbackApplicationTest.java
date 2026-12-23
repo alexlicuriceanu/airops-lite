@@ -36,7 +36,7 @@ class PushbackApplicationTest {
 
         String output = out.toString(StandardCharsets.UTF_8);
         assertTrue(output.startsWith(PushbackApplication.banner()));
-        assertTrue(output.contains("Pushback Air: 15 airports, 12 aircraft"));
+        assertTrue(output.contains("Fictional Airline: 15 airports, 12 aircraft"));
         assertTrue(output.contains("YR-PBL (B787) OTP-JFK-OTP"));
         assertEquals("", err.toString(StandardCharsets.UTF_8));
     }

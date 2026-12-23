@@ -1,6 +1,6 @@
 # Sample data
 
-A made-up airline, Pushback Air, based at Bucharest Otopeni (OTP), and its flights on 14 June 2027.
+A made-up airline, called Fictional Airline, based at Bucharest Otopeni (OTP), and its flights on 14 June 2027.
 
 | File | Contents |
 | --- | --- |

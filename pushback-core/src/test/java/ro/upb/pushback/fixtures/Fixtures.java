@@ -23,7 +23,7 @@ public final class Fixtures {
     public static final Airport LHR = airport("LHR", Region.NON_EU, "Europe/London", 51.4706, -0.4619);
     public static final Airport JFK = airport("JFK", Region.NON_EU, "America/New_York", 40.6399, -73.7787);
 
-    public static final Aircraft E195 = new AircraftFactory().create("E195", "YR-TSA");
+    public static final Aircraft ATR72 = new AircraftFactory().create("ATR72", "YR-TSA");
     public static final Aircraft A320 = new AircraftFactory().create("A320", "YR-TSB");
 
     private Fixtures() {

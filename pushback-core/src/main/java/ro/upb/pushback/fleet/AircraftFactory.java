@@ -17,7 +17,7 @@ public final class AircraftFactory {
     private final Map<String, Aircraft> templates = new TreeMap<>();
 
     public AircraftFactory() {
-        addTemplate(new RegionalJet(TEMPLATE_TAIL_NUMBER, new AircraftSpec("E195", 120, 3_200, 1_900)));
+        addTemplate(new Turboprop(TEMPLATE_TAIL_NUMBER, new AircraftSpec("ATR72", 70, 1_800, 700)));
         addTemplate(new NarrowBody(TEMPLATE_TAIL_NUMBER, new AircraftSpec("A320", 180, 4_500, 2_500)));
         addTemplate(new NarrowBody(TEMPLATE_TAIL_NUMBER, new AircraftSpec("B737", 186, 4_600, 2_600)));
         addTemplate(new WideBody(TEMPLATE_TAIL_NUMBER, new AircraftSpec("A330", 290, 9_500, 5_700)));

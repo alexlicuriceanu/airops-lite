@@ -92,7 +92,7 @@ class AirlineLoaderTest {
         "airports.csv | 44.5722             | 144.5722              | airports.csv, line 2: latitude must be between -90 and 90, but was 144.5722",
         "airports.csv | LHR,                | lhr,                  | airports.csv, line 3: An airport code must be three capital letters, but was lhr",
         "airports.csv | latitude            | lat                   | airports.csv, line 2: there is no column named latitude",
-        "aircraft.csv | A320                | A999                  | aircraft.csv, line 2: Unknown aircraft type: A999, expected one of [A320, A330, B737, B787, E195]",
+        "aircraft.csv | A320                | A999                  | aircraft.csv, line 2: Unknown aircraft type: A999, expected one of [A320, A330, ATR72, B737, B787]",
         "flights.csv  | T1,OTP              | T1,XXX                | flights.csv, line 2: Unknown airport: XXX",
         "flights.csv  | 12:40,YR-TSB        | 12:40,YR-XXX          | flights.csv, line 3: Unknown aircraft: YR-XXX",
         "flights.csv  | 2027-06-14T06:00    | 6 o'clock             | flights.csv, line 2: invalid value for departure_local: 6 o'clock",
@@ -131,7 +131,7 @@ class AirlineLoaderTest {
 
     @Test
     void loadsTheSampleAirline() throws IOException, OperationsException {
-        Airline airline = new AirlineLoader().load("Pushback Air", Fixtures.sampleDataFolder());
+        Airline airline = new AirlineLoader().load("Fictional Airline", Fixtures.sampleDataFolder());
 
         assertEquals(15, airline.airports().size());
         assertEquals(12, airline.fleet().size());

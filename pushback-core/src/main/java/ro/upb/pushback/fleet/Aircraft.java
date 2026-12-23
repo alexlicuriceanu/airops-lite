@@ -11,7 +11,7 @@ import ro.upb.pushback.common.Identifiable;
  * The size category decides how long the aircraft needs on the ground between two flights,
  * so each subclass supplies its own {@link #minimumTurnaround()}.
  */
-public abstract sealed class Aircraft implements Identifiable<String> permits RegionalJet, NarrowBody, WideBody {
+public abstract sealed class Aircraft implements Identifiable<String> permits Turboprop, NarrowBody, WideBody {
 
     private final String tailNumber;
     private final AircraftSpec spec;

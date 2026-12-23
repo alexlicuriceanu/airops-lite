@@ -22,7 +22,7 @@ class CsvReaderTest {
 
     @Test
     void readsValuesByColumnName() throws IOException, DataFormatException {
-        List<CsvRow> rows = read("code, seats\nA320, 180\nE195,120\n");
+        List<CsvRow> rows = read("code, seats\nA320, 180\nATR72,120\n");
 
         assertEquals(2, rows.size());
         assertEquals("A320", rows.get(0).get("code"));
@@ -56,7 +56,7 @@ class CsvReaderTest {
 
     @Test
     void refusesALineWithTheWrongNumberOfValues() {
-        assertProblem("code,seats\nA320,180\nE195\n", 3, "expected 2 values, but found 1");
+        assertProblem("code,seats\nA320,180\nATR72\n", 3, "expected 2 values, but found 1");
     }
 
     @Test

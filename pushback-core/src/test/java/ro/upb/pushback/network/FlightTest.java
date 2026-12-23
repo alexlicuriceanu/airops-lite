@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static ro.upb.pushback.fixtures.Fixtures.A320;
 import static ro.upb.pushback.fixtures.Fixtures.CLJ;
-import static ro.upb.pushback.fixtures.Fixtures.E195;
+import static ro.upb.pushback.fixtures.Fixtures.ATR72;
 import static ro.upb.pushback.fixtures.Fixtures.JFK;
 import static ro.upb.pushback.fixtures.Fixtures.LHR;
 import static ro.upb.pushback.fixtures.Fixtures.OTP;
@@ -52,19 +52,19 @@ class FlightTest {
 
     @Test
     void exposesItsDetails() {
-        Flight flight = flight("T1", OTP, "08:00", CLJ, "09:00", E195);
+        Flight flight = flight("T1", OTP, "08:00", CLJ, "09:00", ATR72);
 
         assertEquals("T1", flight.number());
         assertEquals(OTP, flight.origin());
         assertEquals(CLJ, flight.destination());
-        assertEquals(E195, flight.aircraft());
+        assertEquals(ATR72, flight.aircraft());
         assertEquals("T1 OTP-CLJ", flight.toString());
     }
 
     @Test
     void flightsAreEqualByNumber() {
-        Flight first = flight("T1", OTP, "08:00", CLJ, "09:00", E195);
-        Flight second = flight("T1", OTP, "10:00", CLJ, "11:00", E195);
+        Flight first = flight("T1", OTP, "08:00", CLJ, "09:00", ATR72);
+        Flight second = flight("T1", OTP, "10:00", CLJ, "11:00", ATR72);
 
         assertEquals(first, second);
         assertEquals(first.hashCode(), second.hashCode());
@@ -72,7 +72,7 @@ class FlightTest {
 
     @Test
     void refusesAnArrivalThatIsNotAfterTheDeparture() {
-        Flight.Builder builder = Flight.builder("T1").route(OTP, CLJ).operatedBy(E195)
+        Flight.Builder builder = Flight.builder("T1").route(OTP, CLJ).operatedBy(ATR72)
                 .departingAt(NOON).arrivingAt(NOON);
 
         assertThrows(IllegalArgumentException.class, builder::build);

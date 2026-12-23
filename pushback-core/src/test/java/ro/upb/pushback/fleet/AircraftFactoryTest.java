@@ -19,7 +19,7 @@ class AircraftFactoryTest {
 
     @ParameterizedTest
     @CsvSource({
-        "E195, RegionalJet, 30",
+        "ATR72, Turboprop, 30",
         "A320, NarrowBody,  40",
         "B737, NarrowBody,  40",
         "A330, WideBody,    90",
@@ -36,7 +36,7 @@ class AircraftFactoryTest {
 
     @Test
     void offersEveryTemplate() {
-        assertEquals(Set.of("E195", "A320", "B737", "A330", "B787"), factory.typeCodes());
+        assertEquals(Set.of("ATR72", "A320", "B737", "A330", "B787"), factory.typeCodes());
     }
 
     @Test
