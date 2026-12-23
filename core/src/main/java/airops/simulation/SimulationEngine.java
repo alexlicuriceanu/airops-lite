@@ -10,8 +10,8 @@ import airops.network.Schedule;
 /**
  * Plays a day of operations event by event and records how each flight went.
  * <p>
- * Sick crew members are replaced, but nothing else is done to recover from a disruption: every flight waits until
- * it can leave. The same scenario always gives the same result.
+ * Sick crew members are replaced, but no other decisions are taken: the engine follows the given plan, and every
+ * flight waits until it can leave. The same scenario and plan always give the same result.
  */
 public final class SimulationEngine {
 
@@ -30,7 +30,21 @@ public final class SimulationEngine {
         this.eventBus = Objects.requireNonNull(eventBus, "eventBus");
     }
 
+    /**
+     * The plan of a day without disruptions: every flight as scheduled, with its own aircraft and crew.
+     */
+    public OperationsPlan originalPlan() {
+        return new OperationsPlan(schedule, crewPlan);
+    }
+
     public SimulationResult run(Scenario scenario) throws OperationsException {
-        return new SimulationRun(schedule, maintenance.copy(), new CrewDesk(crewPlan), eventBus).play(scenario);
+        return run(scenario, originalPlan());
+    }
+
+    /**
+     * Plays the scenario for a changed plan. The plan itself is not changed.
+     */
+    public SimulationResult run(Scenario scenario, OperationsPlan plan) throws OperationsException {
+        return new SimulationRun(plan, maintenance.copy(), eventBus).play(scenario);
     }
 }

@@ -26,7 +26,8 @@ import airops.report.OpsReportPrinter;
  * Entry point of pushback-lite.
  * <p>
  * For now it loads the airline from a data folder, prints its schedule and a report on a recorded day, and simulates
- * every scenario; the {@code simulate}, {@code disrupt}, {@code report} and {@code export} commands arrive in later milestones.
+ * every scenario without and with recovery; the {@code simulate}, {@code disrupt}, {@code report} and
+ * {@code export} commands arrive in a later milestone.
  */
 public final class AirOpsApplication {
 
@@ -62,8 +63,10 @@ public final class AirOpsApplication {
             CrewPlan crewPlan = new CrewPlanLoader().load(airline, dataFolder);
             printSummary(airline, crewPlan, out);
             printReport(loadRecordedDay(airline.schedule(), dataFolder), crewPlan, out);
-            new ScenarioRunner(airline, loadMaintenance(airline, dataFolder), crewPlan, out)
-                    .run(new ScenarioLoader(airline, crewPlan).loadAll(dataFolder.resolve("scenarios")));
+            try (ScenarioRunner runner =
+                         new ScenarioRunner(airline, loadMaintenance(airline, dataFolder), crewPlan, out)) {
+                runner.run(new ScenarioLoader(airline, crewPlan).loadAll(dataFolder.resolve("scenarios")));
+            }
             return true;
         } catch (IOException e) {
             err.println("Cannot read the data files: " + e);

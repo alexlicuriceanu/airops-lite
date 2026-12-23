@@ -11,12 +11,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-import airops.common.LegalityException;
 import airops.crew.CrewMember;
-import airops.crew.CrewPlan;
 import airops.crew.Duty;
-import airops.crew.LegalityRule;
-import airops.crew.LegalityRules;
+import airops.crew.ReserveFinder;
 import airops.network.Flight;
 
 /**
@@ -28,16 +25,15 @@ final class CrewDesk {
     private static final Duration CALL_OUT = Duration.ofMinutes(30);
     private static final Duration CALL_OUT_ON_DAY_OFF = Duration.ofHours(7);
 
-    private final LegalityRule rules = LegalityRules.forReserve();
     private final Map<String, Duty> dutyByCrewId = new LinkedHashMap<>();
     private final List<CrewMember> reserves;
     private final Map<String, Instant> crewReadyByFlight = new HashMap<>();
 
-    CrewDesk(CrewPlan plan) {
-        for (Duty duty : plan.roster().duties()) {
+    CrewDesk(OperationsPlan plan) {
+        for (Duty duty : plan.duties()) {
             dutyByCrewId.put(duty.crewMember().id(), duty);
         }
-        this.reserves = new ArrayList<>(plan.reserves());
+        this.reserves = plan.reserves();
     }
 
     /**
@@ -58,7 +54,8 @@ final class CrewDesk {
         }
         endEarly(duty, remaining);
 
-        Optional<Duty> replacement = findReserve(duty.crewMember(), remaining, sickness.time());
+        Optional<Duty> replacement = ReserveFinder.find(reserves, duty.crewMember(), remaining,
+                reportTimeOfReserve(duty.crewMember(), remaining, sickness.time()));
         replacement.ifPresent(found -> {
             reserves.remove(found.crewMember());
             dutyByCrewId.put(found.crewMember().id(), found);
@@ -88,40 +85,12 @@ final class CrewDesk {
     }
 
     /**
-     * Finds someone who may take over the flights. The first one with the same role is preferred, so that a captain
-     * only replaces a first officer when there is no other way.
-     */
-    private Optional<Duty> findReserve(CrewMember sick, List<Flight> flights, Instant calledAt) {
-        Instant reportTime = reportTimeOfReserve(sick, flights, calledAt);
-        Duty withOtherRole = null;
-        for (CrewMember reserve : reserves) {
-            Duty duty = new Duty(reserve, flights, reportTime);
-            if (reserve.canReplace(sick) && isLegal(duty)) {
-                if (reserve.role().equals(sick.role())) {
-                    return Optional.of(duty);
-                }
-                withOtherRole = withOtherRole == null ? duty : withOtherRole;
-            }
-        }
-        return Optional.ofNullable(withOtherRole);
-    }
-
-    /**
      * A reserve starts as late as the first flight allows, but not before the call. Travelling to it counts as duty.
      */
     private static Instant reportTimeOfReserve(CrewMember sick, List<Flight> flights, Instant calledAt) {
         Instant earliest = calledAt.plus(CALL_OUT);
         Instant planned = new Duty(sick, flights).reportTime().minus(travelTime(sick, flights.get(0)));
         return planned.isAfter(earliest) ? planned : earliest;
-    }
-
-    private boolean isLegal(Duty duty) {
-        try {
-            rules.check(duty);
-            return true;
-        } catch (LegalityException e) {
-            return false;
-        }
     }
 
     /**

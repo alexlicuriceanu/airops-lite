@@ -6,7 +6,7 @@
 
 It runs the day of a fictional European airline based at Bucharest Otopeni (OTP): a fleet of aircraft, their crews and their passengers, replayed event by event. When a delay, a technical fault, bad weather or a sick crew member breaks the plan, it compares several ways to recover, picks the cheapest, and reports what the day cost, including passenger compensation under EU Regulation 261/2004.
 
-> **Status:** milestone M5. The sample airline and its crew load from CSV files, every crew duty is checked against the legality rules, a report shows how a recorded day went, and scenarios such as morning fog, an aircraft fault or sick crew members are simulated event by event; passengers and recovery below arrive milestone by milestone.
+> **Status:** milestone M7. The sample airline and its crew load from CSV files, scenarios such as morning fog, an aircraft fault or sick crew members are simulated event by event, and the recovery engine looks for the cheapest way out. Passengers are estimated from the seats sold; bookings and connections (M6) are not modelled yet.
 
 ## Planned features
 
@@ -29,7 +29,7 @@ It runs the day of a fictional European airline based at Bucharest Otopeni (OTP)
 # compile, run the tests and check that line coverage is at least 75%
 mvn verify
 
-# print the schedule, a report on a recorded day and the result of every scenario
+# print the schedule, a report on a recorded day and the result of every scenario, without and with recovery
 java -cp core/target/classes airops.app.AirOpsApplication
 ```
 
@@ -68,8 +68,8 @@ pushback/
 - [x] M2: Operations reports
 - [x] M4: Simulation engine and compensation
 - [x] M5: Crew and legality
-- [ ] M6: Passengers and connections
-- [ ] M7: Recovery engine
+- [ ] M6: Passengers and connections (skipped for now)
+- [x] M7: Recovery engine
 - [ ] M8: Finish and publish
 
 ## License

@@ -12,14 +12,14 @@ import java.util.PriorityQueue;
 import java.util.Queue;
 
 import airops.common.OperationsException;
+import airops.crew.Duty;
 import airops.fleet.Aircraft;
 import airops.fleet.MaintenanceTracker;
+import airops.network.CancelledFlight;
 import airops.network.DelayCause;
 import airops.network.Flight;
-import airops.network.OperatedFlight;
+import airops.network.FlightOutcome;
 import airops.network.OperationsDay;
-import airops.network.Rotation;
-import airops.network.Schedule;
 
 /**
  * One run of the simulation. Events wait in a queue and are handled in order of time; handling an event can add
@@ -33,13 +33,20 @@ final class SimulationRun {
     private record Hold(Instant until, DelayCause cause) {
     }
 
+    /** A flight that needs the aircraft or a crew member of an earlier one. */
+    private record Connection(Flight next, Duration minimumTime, DelayCause cause) {
+    }
+
+    /** How long crew members need to walk from one aircraft to another. */
+    private static final Duration CREW_CHANGE = Duration.ofMinutes(30);
+
     /** Events at the same time are handled in the order in which they were added, but disruptions come first. */
     private static final Comparator<QueuedEvent> BY_TIME =
             Comparator.comparing((QueuedEvent queued) -> queued.event().time())
                     .thenComparing(queued -> !(queued.event() instanceof Disruption))
                     .thenComparing(QueuedEvent::position);
 
-    private final Schedule schedule;
+    private final OperationsPlan plan;
     private final MaintenanceTracker maintenance;
     private final CrewDesk crewDesk;
     private final EventBus eventBus;
@@ -48,47 +55,82 @@ final class SimulationRun {
     private int queuedEvents;
 
     private final Map<String, FlightProgress> progressByFlight = new HashMap<>();
-    private final Map<String, Flight> nextFlights = new HashMap<>();
+    private final Map<String, List<Connection>> connectionsByFlight = new HashMap<>();
     private final Map<String, AircraftStatus> statusByTailNumber = new HashMap<>();
     private final Map<String, AirportClosure> closuresByAirport = new HashMap<>();
 
-    SimulationRun(Schedule schedule, MaintenanceTracker maintenance, CrewDesk crewDesk, EventBus eventBus) {
-        this.schedule = schedule;
+    SimulationRun(OperationsPlan plan, MaintenanceTracker maintenance, EventBus eventBus) {
+        this.plan = plan;
         this.maintenance = maintenance;
-        this.crewDesk = crewDesk;
+        this.crewDesk = new CrewDesk(plan);
         this.eventBus = eventBus;
     }
 
     SimulationResult play(Scenario scenario) throws OperationsException {
         scenario.disruptions().forEach(this::add);
-        schedule.rotations().forEach(this::prepare);
+        prepareFlights();
 
         while (!queue.isEmpty()) {
             OpsEvent event = queue.remove().event();
             handle(event);
             eventBus.publish(event);
         }
-        return new SimulationResult(OperationsDay.of(schedule, outcomes()), List.copyOf(crewDesk.duties()));
+        return new SimulationResult(OperationsDay.of(plan.schedule(), outcomes()), List.copyOf(crewDesk.duties()));
     }
 
-    private void prepare(Rotation rotation) {
-        statusByTailNumber.put(rotation.aircraft().tailNumber(), new AircraftStatus());
-        Flight previous = null;
-        for (Flight flight : rotation.flights()) {
-            progressByFlight.put(flight.number(), new FlightProgress(flight));
-            if (previous == null) {
-                add(new FlightReady(flight.scheduledDeparture().toInstant(), flight));
-            } else {
-                nextFlights.put(previous.number(), flight);
+    private void prepareFlights() {
+        plan.flightsByAircraft().forEach((aircraft, flights) -> {
+            statusByTailNumber.put(aircraft.tailNumber(), new AircraftStatus());
+            for (Flight flight : flights) {
+                FlightProgress progress = new FlightProgress(flight);
+                plan.earliestDeparture(flight.number()).ifPresent(progress::holdUntil);
+                progressByFlight.put(flight.number(), progress);
             }
-            previous = flight;
+            connectAircraft(aircraft, flights);
+        });
+        plan.duties().forEach(this::connectCrew);
+
+        for (Flight flight : plan.flights()) {
+            if (!progressOf(flight).isWaiting()) {
+                add(new FlightReady(flight.scheduledDeparture().toInstant(), flight));
+            }
         }
     }
 
-    private List<OperatedFlight> outcomes() {
-        List<OperatedFlight> outcomes = new ArrayList<>();
-        for (Flight flight : schedule.flights()) {
-            outcomes.add(progressOf(flight).toOutcome());
+    private void connectAircraft(Aircraft aircraft, List<Flight> flights) {
+        for (int i = 1; i < flights.size(); i++) {
+            connect(flights.get(i - 1), new Connection(flights.get(i), aircraft.minimumTurnaround(),
+                    DelayCause.LATE_INCOMING_AIRCRAFT));
+        }
+    }
+
+    /**
+     * Crew members who stay on the same aircraft are ready when it is; those who change have to arrive first.
+     */
+    private void connectCrew(Duty duty) {
+        progressOf(duty.firstFlight()).holdUntil(duty.reportTime().plus(Duty.REPORT_BEFORE_DEPARTURE));
+        for (int i = 1; i < duty.flights().size(); i++) {
+            Flight previous = plan.flight(duty.flights().get(i - 1).number());
+            Flight next = plan.flight(duty.flights().get(i).number());
+            if (!previous.aircraft().equals(next.aircraft())) {
+                connect(previous, new Connection(next, CREW_CHANGE, DelayCause.AIRLINE));
+            }
+        }
+    }
+
+    private void connect(Flight previous, Connection connection) {
+        connectionsByFlight.computeIfAbsent(previous.number(), number -> new ArrayList<>()).add(connection);
+        progressOf(connection.next()).waitForConnection();
+    }
+
+    private List<FlightOutcome> outcomes() {
+        List<FlightOutcome> outcomes = new ArrayList<>();
+        for (Flight scheduled : plan.schedule().flights()) {
+            Flight flight = plan.flight(scheduled.number());
+            Optional<DelayCause> cancelled = plan.cancellationCause(flight);
+            outcomes.add(cancelled.isPresent()
+                    ? new CancelledFlight(flight, cancelled.get())
+                    : progressOf(flight).toOutcome());
         }
         return outcomes;
     }
@@ -176,10 +218,19 @@ final class SimulationRun {
 
         if (holds.isEmpty()) {
             return progressOf(flight).takeAnnouncedDelay()
-                    .map(delay -> new Hold(now.plus(delay.extraTime()), delay.cause()));
+                    .map(delay -> new Hold(now.plus(delay.extraTime()), delay.cause()))
+                    .or(() -> holdByPlan(flight, now));
         }
         holds.sort(Comparator.comparing(Hold::until).reversed());
         return Optional.of(holds.get(0));
+    }
+
+    /**
+     * The plan comes last, so that it is only blamed for the time that no other cause explains.
+     */
+    private Optional<Hold> holdByPlan(Flight flight, Instant now) {
+        Instant notBefore = progressOf(flight).notBefore();
+        return notBefore.isAfter(now) ? Optional.of(new Hold(notBefore, DelayCause.AIRLINE)) : Optional.empty();
     }
 
     private void handleHeld(FlightHeld held) {
@@ -214,20 +265,21 @@ final class SimulationRun {
         statusOf(aircraft).land(landed.time());
         maintenance.recordFlight(aircraft, progress.blockTime());
 
-        Flight next = nextFlights.get(flight.number());
-        if (next != null) {
-            prepareNext(next, landed.time().plus(aircraft.minimumTurnaround()));
+        for (Connection connection : connectionsByFlight.getOrDefault(flight.number(), List.of())) {
+            FlightProgress next = progressOf(connection.next());
+            next.connected(landed.time().plus(connection.minimumTime()), connection.cause());
+            if (!next.isWaiting()) {
+                addReady(connection.next(), next);
+            }
         }
     }
 
-    private void prepareNext(Flight next, Instant turnaroundEnd) {
-        Instant scheduled = next.scheduledDeparture().toInstant();
-        if (turnaroundEnd.isAfter(scheduled)) {
-            progressOf(next).addDelay(DelayCause.LATE_INCOMING_AIRCRAFT, Duration.between(scheduled, turnaroundEnd));
-            add(new FlightReady(turnaroundEnd, next));
-        } else {
-            add(new FlightReady(scheduled, next));
+    private void addReady(Flight flight, FlightProgress progress) {
+        Instant scheduled = flight.scheduledDeparture().toInstant();
+        if (progress.readyFrom().isAfter(scheduled)) {
+            progress.addDelay(progress.causeOfWaiting(), Duration.between(scheduled, progress.readyFrom()));
         }
+        add(new FlightReady(progress.readyFrom(), flight));
     }
 
     private void handleMaintenance(MaintenanceStarted started) {

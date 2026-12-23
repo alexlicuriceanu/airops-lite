@@ -21,11 +21,59 @@ final class FlightProgress {
     private final Flight flight;
     private final Map<DelayCause, Duration> delays = new EnumMap<>(DelayCause.class);
     private final Deque<FlightDelay> announcedDelays = new ArrayDeque<>();
+    private int connectionsToCome;
+    private Instant readyFrom;
+    private DelayCause causeOfWaiting = DelayCause.LATE_INCOMING_AIRCRAFT;
+    private Instant notBefore = Instant.MIN;
     private Instant departure;
     private Instant arrival;
 
     FlightProgress(Flight flight) {
         this.flight = flight;
+        this.readyFrom = flight.scheduledDeparture().toInstant();
+    }
+
+    /**
+     * The flight cannot leave before the aircraft or crew of another flight has arrived.
+     */
+    void waitForConnection() {
+        connectionsToCome++;
+    }
+
+    void connected(Instant time, DelayCause cause) {
+        connectionsToCome--;
+        if (time.isAfter(readyFrom)) {
+            readyFrom = time;
+            causeOfWaiting = cause;
+        }
+    }
+
+    boolean isWaiting() {
+        return connectionsToCome > 0;
+    }
+
+    /**
+     * When aircraft and crew are ready, but not before the scheduled departure.
+     */
+    Instant readyFrom() {
+        return readyFrom;
+    }
+
+    DelayCause causeOfWaiting() {
+        return causeOfWaiting;
+    }
+
+    void holdUntil(Instant time) {
+        if (time.isAfter(notBefore)) {
+            notBefore = time;
+        }
+    }
+
+    /**
+     * The time before which the plan does not let the flight leave.
+     */
+    Instant notBefore() {
+        return notBefore;
     }
 
     void announce(FlightDelay delay) {

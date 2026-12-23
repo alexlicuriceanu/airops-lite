@@ -85,6 +85,18 @@ public abstract sealed class Flight implements Identifiable<String> permits Shor
     }
 
     /**
+     * The same flight, flown by another aircraft.
+     */
+    public final Flight flownBy(Aircraft otherAircraft) {
+        return builder(number)
+                .route(origin(), destination())
+                .departingAt(scheduledDeparture)
+                .arrivingAt(scheduledArrival)
+                .operatedBy(otherAircraft)
+                .build();
+    }
+
+    /**
      * The scheduled time from leaving one gate to reaching the other.
      */
     public final Duration blockTime() {
