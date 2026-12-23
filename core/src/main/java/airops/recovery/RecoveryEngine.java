@@ -29,6 +29,10 @@ public final class RecoveryEngine {
     /** Changing the plan is work and annoys people, so it must be worth it. */
     private static final long MINIMUM_SAVING_EUROS = 1_000;
 
+    /** The cheapest plan of one round, or empty if none is worth it. */
+    private record Round(Optional<Decision> best, int plansCompared) {
+    }
+
     private final SimulationEngine simulation;
     private final PlanScorer scorer;
     private final List<RecoveryStrategy> strategies;
@@ -53,33 +57,39 @@ public final class RecoveryEngine {
 
         OperationsPlan plan = simulation.originalPlan();
         List<Decision> decisions = new ArrayList<>();
+        int plansCompared = 0;
         for (int known = 1; known <= disruptions.size(); known++) {
             Instant now = disruptions.get(known - 1).time();
             boolean moreAtTheSameTime = known < disruptions.size() && disruptions.get(known).time().equals(now);
             if (!moreAtTheSameTime) {
                 Scenario soFar = new Scenario(scenario.name(), disruptions.subList(0, known));
-                decisions.addAll(decide(now, soFar, plan));
+                plansCompared += decide(now, soFar, plan, decisions);
             }
         }
-        return new Recovery(decisions, simulation.run(scenario, plan));
+        return new Recovery(decisions, plansCompared, simulation.run(scenario, plan));
     }
 
     /**
-     * Applies the best plans to the operations plan, one after another.
+     * Applies the best plans to the operations plan, one after another, and adds them to the decisions.
+     *
+     * @return how many plans were compared
      */
-    private List<Decision> decide(Instant now, Scenario soFar, OperationsPlan plan) throws OperationsException {
+    private int decide(Instant now, Scenario soFar, OperationsPlan plan, List<Decision> decisions)
+            throws OperationsException {
         keepThePast(now, plan, simulation.run(soFar, plan));
 
-        List<Decision> decisions = new ArrayList<>();
-        Optional<Decision> best = findBest(now, soFar, plan);
-        while (best.isPresent()) {
-            for (RecoveryAction action : best.get().plan().actions()) {
+        Round round = findBest(now, soFar, plan);
+        int plansCompared = round.plansCompared();
+        while (round.best().isPresent()) {
+            Decision decision = round.best().get();
+            for (RecoveryAction action : decision.plan().actions()) {
                 action.applyTo(plan);
             }
-            decisions.add(best.get());
-            best = findBest(now, soFar, plan);
+            decisions.add(decision);
+            round = findBest(now, soFar, plan);
+            plansCompared += round.plansCompared();
         }
-        return decisions;
+        return plansCompared;
     }
 
     /**
@@ -96,7 +106,7 @@ public final class RecoveryEngine {
         }
     }
 
-    private Optional<Decision> findBest(Instant now, Scenario soFar, OperationsPlan plan) throws OperationsException {
+    private Round findBest(Instant now, Scenario soFar, OperationsPlan plan) throws OperationsException {
         Situation situation = new Situation(now, plan, simulation.run(soFar, plan), sickCrewIds(soFar));
         List<RecoveryPlan> candidates = new ArrayList<>();
         candidates.add(RecoveryPlan.ACCEPT_THE_DELAY);
@@ -112,9 +122,10 @@ public final class RecoveryEngine {
             }
         }
         long saving = costs.get(0) - costs.get(best);
-        return saving >= MINIMUM_SAVING_EUROS
+        Optional<Decision> decision = saving >= MINIMUM_SAVING_EUROS
                 ? Optional.of(new Decision(now, candidates.get(best), saving))
                 : Optional.empty();
+        return new Round(decision, candidates.size());
     }
 
     private static Set<String> sickCrewIds(Scenario scenario) {

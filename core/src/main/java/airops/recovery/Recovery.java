@@ -7,10 +7,11 @@ import airops.simulation.SimulationResult;
 /**
  * How the airline recovered from a scenario.
  *
- * @param decisions what it decided, in order of time
- * @param result    how the day went with these decisions
+ * @param decisions     what it decided, in order of time
+ * @param plansCompared how many plans it put a price on to get there
+ * @param result        how the day went with these decisions
  */
-public record Recovery(List<Decision> decisions, SimulationResult result) {
+public record Recovery(List<Decision> decisions, int plansCompared, SimulationResult result) {
 
     public Recovery {
         decisions = List.copyOf(decisions);

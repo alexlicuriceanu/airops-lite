@@ -10,9 +10,13 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import airops.fixtures.Fixtures;
 
@@ -31,39 +35,122 @@ class PushbackApplicationTest {
     }
 
     @Test
-    void printsASummaryOfTheSampleAirline() {
-        assertTrue(run(Fixtures.sampleDataFolder()));
+    void withoutACommandEverythingIsPrinted() {
+        assertEquals(AirOpsApplication.SUCCESS, run());
 
-        String output = out.toString(StandardCharsets.UTF_8);
-        assertTrue(output.startsWith(AirOpsApplication.banner()));
-        assertTrue(output.contains("Fictional Airline: 15 airports, 12 aircraft"));
-        assertTrue(output.contains("YR-PBL (B787) OTP-JFK-OTP"));
-        assertTrue(output.contains("Crew: 146 on duty, 10 in reserve"));
-        assertTrue(output.contains("Flights: 74 scheduled, 70 operated, 4 cancelled"));
-        assertTrue(output.contains("Simulated scenario: aircraft fault"));
-        assertTrue(output.contains("Owed to passengers: EUR 201,600 for 5 flights"));
-        assertTrue(output.contains("is sick before flight PBK165; replaced by someone on a day off"));
-        assertTrue(output.contains("09:00 cancel PBK129 OTP-FCO, cancel PBK130 FCO-OTP, saves EUR 85,800"));
-        assertTrue(output.contains("Recovery: no change is worth it"));
-        assertTrue(output.contains("US DOT refund: EUR 39,600"));
-        assertEquals("", err.toString(StandardCharsets.UTF_8));
+        assertTrue(output().startsWith(AirOpsApplication.banner()));
+        assertPrinted("Fictional Airline: 15 airports, 12 aircraft", "YR-PBL (B787) OTP-JFK-OTP",
+                "Crew: 146 on duty, 10 in reserve", "Report on the recorded day",
+                "Simulated scenario: aircraft fault", "Simulated scenario: normal day",
+                "Recovery: no change is worth it");
+        assertEquals("", errors());
+    }
+
+    @Test
+    void scheduleShowsTheRotations() {
+        assertEquals(AirOpsApplication.SUCCESS, run("schedule"));
+
+        assertPrinted("YR-PBL (B787) OTP-JFK-OTP");
+        assertFalse(output().contains("Report"));
+    }
+
+    @Test
+    void reportShowsTheRecordedDay() {
+        assertEquals(AirOpsApplication.SUCCESS, run("report"));
+
+        assertPrinted("  Scheduled                 74", "  Cancelled                  4",
+                "Crew over their duty limit: 16");
+    }
+
+    @Test
+    void simulateAcceptsEveryDelay() {
+        assertEquals(AirOpsApplication.SUCCESS, run("simulate", "bad_day"));
+
+        assertPrinted("Simulated scenario: bad day", "OTP closed for 90 min (weather)", "US DOT refund: EUR 39,600");
+        assertFalse(output().contains("Recovery"));
+        assertFalse(output().contains("aircraft fault"));
+    }
+
+    @Test
+    void disruptRecoversAndNotifiesPassengers() {
+        assertEquals(AirOpsApplication.SUCCESS, run("disrupt", "aircraft_fault"));
+
+        assertPrinted("Owed to passengers: EUR 201,600 for 5 flights",
+                "09:00 cancel PBK129 OTP-FCO, cancel PBK130 FCO-OTP, saves EUR 85,800",
+                "Passengers notified: 432 on 3 flights",
+                "\"Your flight PBK129 to Rome is cancelled. You may be able to claim money: EU261.\"");
+    }
+
+    @Test
+    void withoutANameEveryScenarioIsPlayed() {
+        assertEquals(AirOpsApplication.SUCCESS, run("simulate"));
+
+        assertPrinted("aircraft fault", "bad day", "crew sickness", "morning fog", "normal day",
+                "replaced by someone on a day off");
+    }
+
+    @Test
+    void exportWritesTheRecordedDay() throws IOException {
+        Path file = emptyFolder.resolve("report.txt");
+
+        assertEquals(AirOpsApplication.SUCCESS, run("export", "text", file.toString()));
+
+        assertPrinted("Report written to " + file);
+        assertTrue(Files.readString(file).contains("  Cancelled                  4"));
+    }
+
+    @Test
+    void exportWritesAScenarioAfterRecovery() throws IOException {
+        Path file = emptyFolder.resolve("report.csv");
+
+        assertEquals(AirOpsApplication.SUCCESS, run("export", "csv", file.toString(), "aircraft_fault"));
+
+        assertTrue(Files.readAllLines(file).contains("Flights,Cancelled,value,2"));
+    }
+
+    @Test
+    void helpListsTheCommands() {
+        assertEquals(AirOpsApplication.SUCCESS, run("help"));
+
+        assertPrinted(Commands.USAGE);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "fly                    | Unknown command: fly",
+        "simulate rain          | Unknown scenario: rain. Choose one of aircraft_fault, bad_day,",
+        "simulate bad_day again | Wrong number of arguments for simulate",
+        "export pdf report.pdf  | Unknown format: pdf. Choose text or csv",
+        "export csv             | Wrong number of arguments for export",
+        "report --verbose       | Unknown option: --verbose",
+        "report --data          | --data needs a folder"
+    })
+    void aMistakeIsExplained(String arguments, String expectedMessage) {
+        assertEquals(AirOpsApplication.USAGE_ERROR, run(arguments.split(" ")));
+
+        assertTrue(errors().startsWith(expectedMessage), errors());
+        assertTrue(errors().contains("Usage:"));
+    }
+
+    @Test
+    void anImpossibleFileNameIsAMistakeToo() {
+        assertEquals(AirOpsApplication.USAGE_ERROR, run("export", "csv", "a\0b"));
     }
 
     @Test
     void reportsMissingFiles() {
-        assertFalse(run(emptyFolder));
+        assertEquals(AirOpsApplication.DATA_ERROR, runIn(emptyFolder, "report"));
 
-        assertTrue(err.toString(StandardCharsets.UTF_8).startsWith("Cannot read the data files"));
+        assertTrue(errors().startsWith("Cannot read or write a file"));
     }
 
     @Test
     void reportsInvalidData() throws IOException {
         Files.writeString(emptyFolder.resolve("airports.csv"), "");
 
-        assertFalse(run(emptyFolder));
+        assertEquals(AirOpsApplication.DATA_ERROR, runIn(emptyFolder, "report"));
 
-        assertTrue(err.toString(StandardCharsets.UTF_8)
-                .startsWith("Invalid data: airports.csv, line 1: the file is empty"));
+        assertTrue(errors().startsWith("Invalid data: airports.csv, line 1: the file is empty"));
     }
 
     @Test
@@ -71,17 +158,37 @@ class PushbackApplicationTest {
         PrintStream originalOut = System.out;
         System.setOut(new PrintStream(out, true, StandardCharsets.UTF_8));
         try {
-            AirOpsApplication.main(new String[] {Fixtures.sampleDataFolder().toString()});
+            AirOpsApplication.main(new String[] {"help"});
         } finally {
             System.setOut(originalOut);
         }
 
-        assertTrue(out.toString(StandardCharsets.UTF_8).contains(AirOpsApplication.NAME));
+        assertPrinted(AirOpsApplication.NAME);
     }
 
-    private boolean run(Path dataFolder) {
-        return AirOpsApplication.run(dataFolder,
-                new PrintStream(out, true, StandardCharsets.UTF_8),
-                new PrintStream(err, true, StandardCharsets.UTF_8));
+    /** Runs a command with the sample airline. */
+    private int run(String... args) {
+        return runIn(Fixtures.sampleDataFolder(), args);
+    }
+
+    private int runIn(Path dataFolder, String... args) {
+        List<String> withFolder = new ArrayList<>(List.of("--data", dataFolder.toString()));
+        withFolder.addAll(List.of(args));
+        return AirOpsApplication.run(new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(err, true, StandardCharsets.UTF_8), withFolder.toArray(new String[0]));
+    }
+
+    private void assertPrinted(String... expected) {
+        for (String text : expected) {
+            assertTrue(output().contains(text), () -> "Missing: " + text + " in " + output());
+        }
+    }
+
+    private String output() {
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
+    private String errors() {
+        return err.toString(StandardCharsets.UTF_8);
     }
 }

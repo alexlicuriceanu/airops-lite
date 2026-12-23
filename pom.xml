@@ -29,7 +29,7 @@
         <jacoco-maven-plugin.version>0.8.13</jacoco-maven-plugin.version>
 
         <!-- Minimum line coverage enforced by JaCoCo in each module that enables the check -->
-        <coverage.minimum>0.75</coverage.minimum>
+        <coverage.minimum>0.85</coverage.minimum>
     </properties>
 
     <dependencyManagement>

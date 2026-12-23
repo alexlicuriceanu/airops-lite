@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.StringJoiner;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import airops.airline.Airline;
 import airops.common.OperationsException;
@@ -16,6 +17,9 @@ import airops.crew.CrewPlan;
 import airops.fleet.MaintenanceTracker;
 import airops.network.DelayCause;
 import airops.network.OperationsDay;
+import airops.notification.DisruptionNotices;
+import airops.notification.Notification;
+import airops.notification.NotificationService;
 import airops.recovery.Cost;
 import airops.recovery.CostModel;
 import airops.recovery.Decision;
@@ -37,13 +41,16 @@ import airops.simulation.SimulationResult;
 import airops.simulation.TechnicalFault;
 
 /**
- * Simulates scenarios twice, without and with recovery, and prints a short summary of each.
+ * Plays scenarios, without or with recovery, and prints a short summary of each.
  */
 final class ScenarioRunner implements AutoCloseable {
 
     /** Assumptions about passengers, until bookings are modelled. */
     private static final int AVERAGE_US_FARE_EUROS = 450;
     private static final int PERCENT_NOT_TRAVELLING_WHEN_VERY_LATE = 20;
+
+    private static final int NOTIFICATION_WORKERS = 4;
+    private static final int EXAMPLES_TO_PRINT = 2;
 
     private final PrintStream out;
     private final SimulationEngine engine;
@@ -52,8 +59,12 @@ final class ScenarioRunner implements AutoCloseable {
     private final ParallelScorer scorer;
     private final RecoveryEngine recoveryEngine;
     private final CompensationCalculator compensation;
+    private final DisruptionNotices notices;
 
-    ScenarioRunner(Airline airline, MaintenanceTracker maintenance, CrewPlan crewPlan, PrintStream out) {
+    ScenarioRunner(AirlineData data, PrintStream out) {
+        Airline airline = data.airline();
+        MaintenanceTracker maintenance = data.maintenance();
+        CrewPlan crewPlan = data.crewPlan();
         this.out = out;
         this.localZone = airline.schedule().flights().iterator().next().origin().zone();
         this.engine = new SimulationEngine(airline.schedule(), maintenance, crewPlan, printingEventBus());
@@ -61,6 +72,7 @@ final class ScenarioRunner implements AutoCloseable {
         PassengerEstimate passengers = new PassengerEstimate(airline.schedule());
         this.compensation = new CompensationCalculator(List.of(new Eu261Policy(),
                 new UsDotRefundPolicy(AVERAGE_US_FARE_EUROS, PERCENT_NOT_TRAVELLING_WHEN_VERY_LATE)), passengers);
+        this.notices = new DisruptionNotices(passengers);
         this.costModel = CostModel.standard(compensation, passengers, crewPlan.roster());
 
         SimulationEngine silent = new SimulationEngine(airline.schedule(), maintenance, crewPlan, new EventBus());
@@ -84,22 +96,56 @@ final class ScenarioRunner implements AutoCloseable {
         return bus;
     }
 
-    void run(List<Scenario> scenarios) throws OperationsException {
-        for (Scenario scenario : scenarios) {
-            line("");
-            line("Simulated scenario: %s", scenario.name());
-            SimulationResult withoutRecovery = engine.run(scenario);
-            printResult(withoutRecovery);
-            printRecovery(withoutRecovery, recoveryEngine.recover(scenario));
+    /**
+     * Plays the scenario and accepts every delay.
+     */
+    SimulationResult simulate(Scenario scenario) throws OperationsException {
+        line("");
+        line("Simulated scenario: %s", scenario.name());
+        SimulationResult result = engine.run(scenario);
+        printResult(result);
+        return result;
+    }
+
+    /**
+     * Plays the scenario without and with recovery, and tells the passengers what happens to their flights.
+     */
+    void disrupt(Scenario scenario) throws OperationsException {
+        SimulationResult withoutRecovery = simulate(scenario);
+        Recovery recovery = recover(scenario);
+        printRecovery(withoutRecovery, recovery);
+        notifyPassengers(recovery.result().day());
+    }
+
+    Recovery recover(Scenario scenario) throws OperationsException {
+        return recoveryEngine.recover(scenario);
+    }
+
+    private void notifyPassengers(OperationsDay day) {
+        List<Notification> notifications = notices.write(day, compensation.claimsFor(day));
+        AtomicInteger passengersReached = new AtomicInteger();
+        // instead of a real e-mail or text message, the channel only counts who would get one
+        try (NotificationService service = new NotificationService(
+                notification -> passengersReached.addAndGet(notification.recipients()), NOTIFICATION_WORKERS)) {
+            for (Notification notification : notifications) {
+                service.send(notification);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
+        line("  Passengers notified: %,d on %d flights", passengersReached.get(), notifications.size());
+        for (Notification example : notifications.subList(0, Math.min(EXAMPLES_TO_PRINT, notifications.size()))) {
+            line("    \"%s\"", example.message());
         }
     }
 
     private void printRecovery(SimulationResult withoutRecovery, Recovery recovery) {
         if (recovery.decisions().isEmpty()) {
-            line("  Recovery: no change is worth it");
+            line("  Recovery: no change is worth it (plans compared: %,d)", recovery.plansCompared());
             return;
         }
-        line("  Recovery:");
+        line("  Recovery (plans compared: %,d):", recovery.plansCompared());
         for (Decision decision : recovery.decisions()) {
             StringJoiner actions = new StringJoiner(", ");
             decision.plan().actions().forEach(action -> actions.add(action.toString()));

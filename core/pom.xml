@@ -35,7 +35,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
             </plugin>
             <plugin>
-                <!-- Coverage report and the 75% line-coverage check for the graded module -->
+                <!-- Coverage report and the line-coverage check for the graded module -->
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
             </plugin>
