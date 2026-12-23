@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import airops.common.OperationsException;
+import airops.crew.CrewPlan;
 import airops.fleet.AircraftUsage;
 import airops.fleet.MaintenanceProgram;
 import airops.fleet.MaintenanceTracker;
@@ -181,7 +182,8 @@ class SimulationEngineTest {
 
     private List<FlightOutcome> run(Disruption... disruptions) throws OperationsException {
         Scenario scenario = new Scenario("test", List.of(disruptions));
-        return List.copyOf(new SimulationEngine(schedule, maintenance, bus).run(scenario).outcomes());
+        return List.copyOf(new SimulationEngine(schedule, maintenance, CrewPlan.empty(), bus)
+                .run(scenario).day().outcomes());
     }
 
     /** A time in Bucharest on the day of the test flights. */

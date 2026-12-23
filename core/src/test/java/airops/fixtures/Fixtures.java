@@ -3,10 +3,17 @@ package airops.fixtures;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.Set;
 
+import airops.crew.CabinCrew;
+import airops.crew.Captain;
+import airops.crew.CrewProfile;
+import airops.crew.FirstOfficer;
+import airops.crew.LastDuty;
 import airops.fleet.Aircraft;
 import airops.fleet.AircraftFactory;
 import airops.network.Airport;
@@ -68,6 +75,26 @@ public final class Fixtures {
                 LocalDateTime.parse("2027-06-14T" + departure).atZone(flight.origin().zone()),
                 LocalDateTime.parse("2027-06-14T" + arrival).atZone(flight.destination().zone()),
                 Optional.ofNullable(cause));
+    }
+
+    /**
+     * A captain based at OTP who has rested since noon on the day before.
+     */
+    public static Captain captain(String id, String... typeRatings) {
+        return new Captain(rested(id), Set.of(typeRatings));
+    }
+
+    public static FirstOfficer firstOfficer(String id, String... typeRatings) {
+        return new FirstOfficer(rested(id), Set.of(typeRatings));
+    }
+
+    public static CabinCrew cabinCrew(String id) {
+        return new CabinCrew(rested(id));
+    }
+
+    private static CrewProfile rested(String id) {
+        return new CrewProfile(id, "Name " + id, OTP, OTP,
+                new LastDuty(Instant.parse("2027-06-13T09:00:00Z"), Duration.ofHours(8)));
     }
 
     /**

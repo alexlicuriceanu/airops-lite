@@ -41,6 +41,7 @@ final class SimulationRun {
 
     private final Schedule schedule;
     private final MaintenanceTracker maintenance;
+    private final CrewDesk crewDesk;
     private final EventBus eventBus;
 
     private final Queue<QueuedEvent> queue = new PriorityQueue<>(BY_TIME);
@@ -51,13 +52,14 @@ final class SimulationRun {
     private final Map<String, AircraftStatus> statusByTailNumber = new HashMap<>();
     private final Map<String, AirportClosure> closuresByAirport = new HashMap<>();
 
-    SimulationRun(Schedule schedule, MaintenanceTracker maintenance, EventBus eventBus) {
+    SimulationRun(Schedule schedule, MaintenanceTracker maintenance, CrewDesk crewDesk, EventBus eventBus) {
         this.schedule = schedule;
         this.maintenance = maintenance;
+        this.crewDesk = crewDesk;
         this.eventBus = eventBus;
     }
 
-    OperationsDay play(Scenario scenario) throws OperationsException {
+    SimulationResult play(Scenario scenario) throws OperationsException {
         scenario.disruptions().forEach(this::add);
         schedule.rotations().forEach(this::prepare);
 
@@ -66,7 +68,7 @@ final class SimulationRun {
             handle(event);
             eventBus.publish(event);
         }
-        return OperationsDay.of(schedule, outcomes());
+        return new SimulationResult(OperationsDay.of(schedule, outcomes()), List.copyOf(crewDesk.duties()));
     }
 
     private void prepare(Rotation rotation) {
@@ -100,12 +102,16 @@ final class SimulationRun {
             case FlightDelay delay -> handleDelay(delay);
             case TechnicalFault fault -> handleFault(fault);
             case AirportClosure closure -> handleClosure(closure);
+            case CrewSickness sickness -> handleSickness(sickness);
             case FlightReady ready -> handleReady(ready);
             case FlightHeld held -> handleHeld(held);
             case FlightDeparted departed -> handleDeparted(departed);
             case FlightApproaching approaching -> handleApproaching(approaching);
             case FlightLanded landed -> handleLanded(landed);
             case MaintenanceStarted started -> handleMaintenance(started);
+            case ReserveCalled called -> {
+                // already arranged by the crew desk; the event only informs the listeners
+            }
         }
     }
 
@@ -126,6 +132,10 @@ final class SimulationRun {
     private void handleClosure(AirportClosure closure) {
         closuresByAirport.merge(closure.airportCode(), closure,
                 (current, added) -> added.end().isAfter(current.end()) ? added : current);
+    }
+
+    private void handleSickness(CrewSickness sickness) {
+        crewDesk.replace(sickness, flight -> progressOf(flight).hasDeparted()).ifPresent(this::add);
     }
 
     private void handleReady(FlightReady ready) {
@@ -151,6 +161,7 @@ final class SimulationRun {
     private Optional<Hold> findHold(Flight flight, Instant now) {
         List<Hold> holds = new ArrayList<>();
         holds.add(new Hold(statusOf(flight.aircraft()).availableFrom(), DelayCause.AIRLINE));
+        crewDesk.crewReadyAt(flight).ifPresent(time -> holds.add(new Hold(time, DelayCause.AIRLINE)));
 
         AirportClosure atOrigin = closuresByAirport.get(flight.origin().code());
         if (atOrigin != null) {

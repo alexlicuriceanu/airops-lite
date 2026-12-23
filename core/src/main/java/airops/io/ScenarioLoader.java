@@ -10,6 +10,7 @@ import java.util.List;
 
 import airops.airline.Airline;
 import airops.common.DataFormatException;
+import airops.crew.CrewPlan;
 import airops.simulation.Scenario;
 
 /**
@@ -21,8 +22,8 @@ public final class ScenarioLoader {
 
     private final DisruptionLoader disruptionLoader;
 
-    public ScenarioLoader(Airline airline) {
-        this.disruptionLoader = new DisruptionLoader(airline);
+    public ScenarioLoader(Airline airline, CrewPlan crewPlan) {
+        this.disruptionLoader = new DisruptionLoader(airline, crewPlan);
     }
 
     public Scenario load(Path file) throws IOException, DataFormatException {

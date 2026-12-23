@@ -4,7 +4,8 @@ package airops.common;
  * Base class of the checked exceptions raised by the airline's operations.
  */
 public abstract sealed class OperationsException extends Exception
-        permits SchedulingException, DuplicateEntityException, EntityNotFoundException, DataFormatException {
+        permits SchedulingException, LegalityException, DuplicateEntityException, EntityNotFoundException,
+        DataFormatException {
 
     private static final long serialVersionUID = 1L;
 

@@ -6,7 +6,7 @@
 
 It runs the day of a fictional European airline based at Bucharest Otopeni (OTP): a fleet of aircraft, their crews and their passengers, replayed event by event. When a delay, a technical fault, bad weather or a sick crew member breaks the plan, it compares several ways to recover, picks the cheapest, and reports what the day cost, including passenger compensation under EU Regulation 261/2004.
 
-> **Status:** milestone M4. The sample airline loads from CSV files, a report shows how a recorded day went, and scenarios such as morning fog or an aircraft fault are simulated event by event; crew, passengers and recovery below arrive milestone by milestone.
+> **Status:** milestone M5. The sample airline and its crew load from CSV files, every crew duty is checked against the legality rules, a report shows how a recorded day went, and scenarios such as morning fog, an aircraft fault or sick crew members are simulated event by event; passengers and recovery below arrive milestone by milestone.
 
 ## Planned features
 
@@ -67,7 +67,7 @@ pushback/
 - [x] M1: Domain model and data loading
 - [x] M2: Operations reports
 - [x] M4: Simulation engine and compensation
-- [ ] M5: Crew and legality
+- [x] M5: Crew and legality
 - [ ] M6: Passengers and connections
 - [ ] M7: Recovery engine
 - [ ] M8: Finish and publish

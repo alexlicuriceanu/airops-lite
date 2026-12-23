@@ -40,6 +40,10 @@ final class FlightProgress {
         delays.merge(cause, duration, Duration::plus);
     }
 
+    boolean hasDeparted() {
+        return departure != null;
+    }
+
     void departed(Instant time) {
         departure = time;
     }

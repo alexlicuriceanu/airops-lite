@@ -9,6 +9,8 @@ A made-up airline, called Fictional Airline, based at Bucharest Otopeni (OTP), a
 | `flights.csv` | The schedule. Invented. Departure and arrival are in the local time of their airport. |
 | `outcomes.csv` | What happened to each flight on a bad day with morning fog at OTP: actual times and the main cause of each delay or cancellation. Invented. |
 | `maintenance.csv` | How many hours and cycles each aircraft has flown since its last check. Invented. |
-| `scenarios/*.csv` | The disruptions of a simulated day, one file per scenario. The target is a flight, an aircraft or an airport, and times include their offset from UTC. |
+| `crew.csv` | The crew: roles, the aircraft types that pilots may fly, where everyone is in the morning and their last duty. Invented. |
+| `roster.csv` | Who works on which flights. Crew members who are not listed are in reserve at OTP. Invented. |
+| `scenarios/*.csv` | The disruptions of a simulated day, one file per scenario. The target is a flight, an aircraft, an airport or a crew member, and times include their offset from UTC. |
 
 The first line of each file names the columns.

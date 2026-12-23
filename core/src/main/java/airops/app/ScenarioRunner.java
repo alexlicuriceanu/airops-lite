@@ -9,18 +9,24 @@ import airops.common.OperationsException;
 import airops.compensation.CompensationCalculator;
 import airops.compensation.Eu261Policy;
 import airops.compensation.UsDotRefundPolicy;
+import airops.crew.CrewMember;
+import airops.crew.CrewPlan;
 import airops.fleet.MaintenanceTracker;
 import airops.network.DelayCause;
 import airops.network.Flight;
 import airops.network.OperationsDay;
 import airops.report.CompensationReport;
+import airops.report.CrewReport;
+import airops.report.CrewReportPrinter;
 import airops.report.OpsReport;
 import airops.simulation.AirportClosure;
 import airops.simulation.EventBus;
 import airops.simulation.FlightDelay;
 import airops.simulation.MaintenanceStarted;
+import airops.simulation.ReserveCalled;
 import airops.simulation.Scenario;
 import airops.simulation.SimulationEngine;
+import airops.simulation.SimulationResult;
 import airops.simulation.TechnicalFault;
 
 /**
@@ -40,9 +46,9 @@ final class ScenarioRunner {
                     new UsDotRefundPolicy(AVERAGE_US_FARE_EUROS, PERCENT_NOT_TRAVELLING_WHEN_VERY_LATE)),
             ScenarioRunner::estimatePassengers);
 
-    ScenarioRunner(Airline airline, MaintenanceTracker maintenance, PrintStream out) {
+    ScenarioRunner(Airline airline, MaintenanceTracker maintenance, CrewPlan crewPlan, PrintStream out) {
         this.out = out;
-        this.engine = new SimulationEngine(airline.schedule(), maintenance, printingEventBus());
+        this.engine = new SimulationEngine(airline.schedule(), maintenance, crewPlan, printingEventBus());
     }
 
     private static int estimatePassengers(Flight flight) {
@@ -59,6 +65,9 @@ final class ScenarioRunner {
                 delay.flightNumber(), delay.extraTime().toMinutes(), label(delay.cause())));
         bus.subscribe(MaintenanceStarted.class, started -> line("  ! %s grounded for its regular check",
                 started.aircraft()));
+        bus.subscribe(ReserveCalled.class, called -> line("  ! %s is sick before flight %s; replaced by %s",
+                called.sick(), called.firstFlight().number(),
+                called.replacement().map(CrewMember::toString).orElse("someone on a day off")));
         return bus;
     }
 
@@ -70,7 +79,8 @@ final class ScenarioRunner {
         }
     }
 
-    private void printResult(OperationsDay day) {
+    private void printResult(SimulationResult result) {
+        OperationsDay day = result.day();
         OpsReport report = new OpsReport(day.outcomes());
         line("  On time: %d of %d flights (%.1f%%)", report.onTimeFlights(), report.scheduledFlights(),
                 100 * report.onTimeRate());
@@ -79,6 +89,8 @@ final class ScenarioRunner {
                 line("  Delay, %s: %d min", label(cause), minutes);
             }
         });
+
+        new CrewReportPrinter(out).print(new CrewReport(result.duties(), day));
 
         CompensationReport owed = new CompensationReport(compensation.claimsFor(day));
         line("  Owed to passengers: EUR %,d for %d flights", owed.totalEuros(), owed.flights());

@@ -6,15 +6,19 @@ import java.nio.file.Path;
 
 import airops.airline.Airline;
 import airops.common.OperationsException;
+import airops.crew.CrewPlan;
 import airops.fleet.MaintenanceProgram;
 import airops.fleet.MaintenanceTracker;
 import airops.io.AirlineLoader;
+import airops.io.CrewPlanLoader;
 import airops.io.OutcomeLoader;
 import airops.io.ScenarioLoader;
 import airops.io.UsageLoader;
 import airops.network.OperationsDay;
 import airops.network.Rotation;
 import airops.network.Schedule;
+import airops.report.CrewReport;
+import airops.report.CrewReportPrinter;
 import airops.report.OpsReport;
 import airops.report.OpsReportPrinter;
 
@@ -55,10 +59,11 @@ public final class AirOpsApplication {
         out.println(banner());
         try {
             Airline airline = new AirlineLoader().load(AIRLINE_NAME, dataFolder);
-            printSummary(airline, out);
-            printReport(loadRecordedDay(airline.schedule(), dataFolder), out);
-            new ScenarioRunner(airline, loadMaintenance(airline, dataFolder), out)
-                    .run(new ScenarioLoader(airline).loadAll(dataFolder.resolve("scenarios")));
+            CrewPlan crewPlan = new CrewPlanLoader().load(airline, dataFolder);
+            printSummary(airline, crewPlan, out);
+            printReport(loadRecordedDay(airline.schedule(), dataFolder), crewPlan, out);
+            new ScenarioRunner(airline, loadMaintenance(airline, dataFolder), crewPlan, out)
+                    .run(new ScenarioLoader(airline, crewPlan).loadAll(dataFolder.resolve("scenarios")));
             return true;
         } catch (IOException e) {
             err.println("Cannot read the data files: " + e);
@@ -72,12 +77,13 @@ public final class AirOpsApplication {
         return NAME + ": " + DESCRIPTION;
     }
 
-    private static void printSummary(Airline airline, PrintStream out) {
+    private static void printSummary(Airline airline, CrewPlan crewPlan, PrintStream out) {
         out.printf("%s: %d airports, %d aircraft, %d flights%n", airline.name(),
                 airline.airports().size(), airline.fleet().size(), airline.schedule().flights().size());
         for (Rotation rotation : airline.schedule().rotations()) {
             out.println("  " + rotation);
         }
+        out.printf("Crew: %d on duty, %d in reserve%n", crewPlan.roster().duties().size(), crewPlan.reserves().size());
     }
 
     private static OperationsDay loadRecordedDay(Schedule schedule, Path dataFolder)
@@ -91,9 +97,12 @@ public final class AirOpsApplication {
                 new UsageLoader(airline).load(dataFolder.resolve("maintenance.csv")));
     }
 
-    private static void printReport(OperationsDay day, PrintStream out) {
+    private static void printReport(OperationsDay day, CrewPlan crewPlan, PrintStream out) {
         out.println();
         out.println("Report on the recorded day");
         new OpsReportPrinter(out).print(new OpsReport(day.outcomes()));
+        out.println();
+        out.println("Crew");
+        new CrewReportPrinter(out).print(new CrewReport(crewPlan.roster().duties(), day));
     }
 }
