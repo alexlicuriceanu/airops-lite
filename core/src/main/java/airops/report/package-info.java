@@ -1,4 +1,4 @@
 /**
- * Operations reports, analytics on real flight data, and their exporters.
+ * Operations reports and their exporters.
  */
 package airops.report;

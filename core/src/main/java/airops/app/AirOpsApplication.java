@@ -18,8 +18,7 @@ import airops.report.OpsReportPrinter;
  * Entry point of pushback-lite.
  * <p>
  * For now it loads the airline from a data folder, then prints its schedule and a report on a recorded day;
- * the {@code simulate}, {@code disrupt}, {@code report}, {@code analyze} and {@code export} commands arrive
- * in later milestones.
+ * the {@code simulate}, {@code disrupt}, {@code report} and {@code export} commands arrive in later milestones.
  */
 public final class AirOpsApplication {
 

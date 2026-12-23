@@ -4,7 +4,7 @@
 
 **pushback-lite** is an airline operations simulator and disruption recovery engine written in Java 21.
 
-It runs the day of a fictional European airline based at Bucharest Otopeni (OTP): a fleet of aircraft, their crews and their passengers, replayed event by event. When a delay, a technical fault, bad weather or a sick crew member breaks the plan, it compares several ways to recover, picks the cheapest, and reports what the day cost, including passenger compensation under EU Regulation 261/2004. A separate analytics part reports on-time performance and delay causes from real US flight data.
+It runs the day of a fictional European airline based at Bucharest Otopeni (OTP): a fleet of aircraft, their crews and their passengers, replayed event by event. When a delay, a technical fault, bad weather or a sick crew member breaks the plan, it compares several ways to recover, picks the cheapest, and reports what the day cost, including passenger compensation under EU Regulation 261/2004.
 
 > **Status:** milestone M2. The sample airline loads from CSV files into a validated schedule, and a report shows how a recorded day went; the other features below arrive milestone by milestone.
 
@@ -17,7 +17,6 @@ It runs the day of a fictional European airline based at Bucharest Otopeni (OTP)
 - **Simulation:** a discrete-event engine where a delay spreads through the day by itself
 - **Recovery:** candidate recovery plans scored in parallel by one cost model
 - **Reports:** on-time performance, delay causes, aircraft use and the cost of the day
-- **Analytics:** on-time performance and delay causes over a month of real US flights
 
 ## Requirements
 
@@ -67,7 +66,6 @@ pushback/
 - [x] M0: Project setup
 - [x] M1: Domain model and data loading
 - [x] M2: Operations reports
-- [ ] M3: Analytics on real data
 - [ ] M4: Simulation engine and compensation
 - [ ] M5: Crew and legality
 - [ ] M6: Passengers and connections

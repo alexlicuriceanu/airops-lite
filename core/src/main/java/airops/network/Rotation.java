@@ -4,7 +4,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import airops.common.DisconnectedRotationException;
 import airops.common.SchedulingException;
@@ -79,9 +78,11 @@ public final class Rotation {
      * The airports visited, such as "OTP-CLJ-OTP".
      */
     public String path() {
-        return flights.get(0).origin() + flights.stream()
-                .map(flight -> "-" + flight.destination())
-                .collect(Collectors.joining());
+        StringBuilder path = new StringBuilder(flights.get(0).origin().code());
+        for (Flight flight : flights) {
+            path.append('-').append(flight.destination().code());
+        }
+        return path.toString();
     }
 
     @Override

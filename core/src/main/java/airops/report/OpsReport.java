@@ -1,10 +1,19 @@
 package airops.report;
 
+import static java.util.Comparator.comparing;
+import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.collectingAndThen;
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.summingInt;
+import static java.util.stream.Collectors.toCollection;
+import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toUnmodifiableList;
+
 import java.time.Duration;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +22,7 @@ import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import airops.fleet.Aircraft;
 import airops.network.Airport;
@@ -35,17 +45,9 @@ public final class OpsReport {
     public static final Duration LATE_FROM = Duration.ofMinutes(15);
 
     private final List<FlightOutcome> outcomes;
-    private final List<OperatedFlight> operated = new ArrayList<>();
-    private final List<CancelledFlight> cancelled = new ArrayList<>();
 
     public OpsReport(Collection<? extends FlightOutcome> outcomes) {
         this.outcomes = List.copyOf(outcomes);
-        for (FlightOutcome outcome : this.outcomes) {
-            switch (outcome) {
-                case OperatedFlight flight -> operated.add(flight);
-                case CancelledFlight flight -> cancelled.add(flight);
-            }
-        }
     }
 
     /**
@@ -53,9 +55,7 @@ public final class OpsReport {
      * {@code report.only(departsFrom("OTP")).delayMinutesByCause()}.
      */
     public OpsReport only(Predicate<? super FlightOutcome> condition) {
-        List<FlightOutcome> chosen = new ArrayList<>(outcomes);
-        chosen.removeIf(condition.negate());
-        return new OpsReport(chosen);
+        return new OpsReport(outcomes.stream().filter(condition).toList());
     }
 
     public int scheduledFlights() {
@@ -63,18 +63,18 @@ public final class OpsReport {
     }
 
     public int operatedFlights() {
-        return operated.size();
+        return (int) operated().count();
     }
 
     public int cancelledFlights() {
-        return cancelled.size();
+        return (int) cancelled().count();
     }
 
     /**
      * The number of flights that were operated and arrived less than {@link #LATE_FROM} late.
      */
     public int onTimeFlights() {
-        return operatedFlights() - only(OutcomeFilters.delayedAtLeast(LATE_FROM)).operatedFlights();
+        return (int) operated().filter(OutcomeFilters.delayedAtLeast(LATE_FROM).negate()).count();
     }
 
     /**
@@ -93,15 +93,18 @@ public final class OpsReport {
      * The total delay for each cause, in the order of {@link DelayCause}. A cause without delays has 0 minutes.
      */
     public Map<DelayCause, Long> delayMinutesByCause() {
-        Map<DelayCause, Long> minutesByCause = new EnumMap<>(DelayCause.class);
-        for (DelayCause cause : DelayCause.values()) {
-            minutesByCause.put(cause, 0L);
-        }
-        for (OperatedFlight flight : operated) {
-            flight.cause().ifPresent(cause ->
-                    minutesByCause.merge(cause, flight.arrivalDelay().toMinutes(), Long::sum));
-        }
-        return Collections.unmodifiableMap(minutesByCause);
+        return Arrays.stream(DelayCause.values())
+                .collect(collectingAndThen(
+                        toMap(identity(), this::delayMinutes, Long::sum, () -> new EnumMap<>(DelayCause.class)),
+                        Collections::unmodifiableMap));
+    }
+
+    private long delayMinutes(DelayCause cause) {
+        return operated()
+                .filter(OutcomeFilters.causedBy(cause))
+                .map(OperatedFlight::arrivalDelay)
+                .mapToLong(Duration::toMinutes)
+                .sum();
     }
 
     /**
@@ -109,64 +112,65 @@ public final class OpsReport {
      * Hours without flights are left out.
      */
     public SortedMap<Integer, DelayStatistics> delayByDepartureHour() {
-        SortedMap<Integer, DelayStatistics> delayByHour = new TreeMap<>();
-        for (OperatedFlight flight : operated) {
-            int hour = flight.flight().scheduledDeparture().getHour();
-            delayByHour.merge(hour, DelayStatistics.of(flight), DelayStatistics::plus);
-        }
-        return Collections.unmodifiableSortedMap(delayByHour);
+        return operated().collect(collectingAndThen(
+                toMap(flight -> flight.flight().scheduledDeparture().getHour(),
+                        DelayStatistics::of, DelayStatistics::plus, TreeMap::new),
+                Collections::unmodifiableSortedMap));
     }
 
     /**
      * The departure airports, from the highest to the lowest average delay.
      */
     public SortedSet<AirportDelay> airportsByDelay() {
-        Map<Airport, DelayStatistics> delayByAirport = airportMap();
-        for (OperatedFlight flight : operated) {
-            delayByAirport.merge(flight.flight().origin(), DelayStatistics.of(flight), DelayStatistics::plus);
-        }
+        Map<Airport, DelayStatistics> delayByAirport = operated().collect(
+                toMap(flight -> flight.flight().origin(), DelayStatistics::of, DelayStatistics::plus));
 
-        SortedSet<AirportDelay> ranking = new TreeSet<>();
-        delayByAirport.forEach((airport, delay) -> ranking.add(new AirportDelay(airport, delay)));
-        return Collections.unmodifiableSortedSet(ranking);
+        return delayByAirport.entrySet().stream()
+                .map(entry -> new AirportDelay(entry.getKey(), entry.getValue()))
+                .collect(collectingAndThen(toCollection(TreeSet::new), Collections::unmodifiableSortedSet));
     }
 
     /**
      * The departures and arrivals that took place at each airport, in order of airport code.
      */
     public Map<Airport, Integer> movementsByAirport() {
-        Map<Airport, Integer> movements = airportMap();
-        for (OperatedFlight flight : operated) {
-            movements.merge(flight.flight().origin(), 1, Integer::sum);
-            movements.merge(flight.flight().destination(), 1, Integer::sum);
-        }
-        return Collections.unmodifiableMap(movements);
+        return operated()
+                .map(OperatedFlight::flight)
+                .flatMap(flight -> Stream.of(flight.origin(), flight.destination()))
+                .collect(collectingAndThen(
+                        groupingBy(identity(), () -> new TreeMap<>(comparing(Airport::code)), summingInt(airport -> 1)),
+                        Collections::unmodifiableMap));
     }
 
     /**
      * How long each aircraft really flew, from gate to gate, in order of tail number.
      */
     public Map<Aircraft, Duration> blockTimeByAircraft() {
-        Map<Aircraft, Duration> blockTime = new TreeMap<>(Comparator.comparing(Aircraft::tailNumber));
-        for (OperatedFlight flight : operated) {
-            blockTime.merge(flight.flight().aircraft(), flight.actualBlockTime(), Duration::plus);
-        }
-        return Collections.unmodifiableMap(blockTime);
+        return operated().collect(collectingAndThen(
+                toMap(flight -> flight.flight().aircraft(), OperatedFlight::actualBlockTime, Duration::plus,
+                        () -> new TreeMap<>(comparing(Aircraft::tailNumber))),
+                Collections::unmodifiableMap));
     }
 
     /**
      * The cancelled flights for each reason. Reasons without cancellations are left out.
      */
     public Map<DelayCause, List<Flight>> cancellationsByCause() {
-        Map<DelayCause, List<Flight>> flightsByCause = new EnumMap<>(DelayCause.class);
-        for (CancelledFlight flight : cancelled) {
-            flightsByCause.computeIfAbsent(flight.reason(), reason -> new ArrayList<>()).add(flight.flight());
-        }
-        flightsByCause.replaceAll((reason, flights) -> List.copyOf(flights));
-        return Collections.unmodifiableMap(flightsByCause);
+        return cancelled().collect(collectingAndThen(
+                groupingBy(CancelledFlight::reason, () -> new EnumMap<>(DelayCause.class),
+                        mapping(CancelledFlight::flight, toUnmodifiableList())),
+                Collections::unmodifiableMap));
     }
 
-    private static <V> Map<Airport, V> airportMap() {
-        return new TreeMap<>(Comparator.comparing(Airport::code));
+    private Stream<OperatedFlight> operated() {
+        return outcomesOfType(OperatedFlight.class);
+    }
+
+    private Stream<CancelledFlight> cancelled() {
+        return outcomesOfType(CancelledFlight.class);
+    }
+
+    private <T extends FlightOutcome> Stream<T> outcomesOfType(Class<T> type) {
+        return outcomes.stream().filter(type::isInstance).map(type::cast);
     }
 }
